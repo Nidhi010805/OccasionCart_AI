@@ -1,0 +1,86 @@
+"""Application configuration.
+
+Loads settings from environment variables / .env file using pydantic-settings.
+Do not put secrets in code — everything sensitive comes from the environment.
+"""
+
+from functools import lru_cache
+from urllib.parse import urlsplit, urlunsplit
+
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Central application settings.
+
+    All values are read from environment variables (or a local .env file).
+    """
+
+    app_name: str = "OccasionCart API"
+    app_env: str = "development"
+    api_v1_prefix: str = "/api/v1"
+
+    database_url: str | None = None
+
+    frontend_url: str = "http://localhost:3000"
+
+    razorpay_key_id: str | None = None
+    razorpay_key_secret: str | None = None
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    @field_validator("database_url")
+    @classmethod
+    def normalize_database_url(cls, value: str | None) -> str | None:
+        """Normalize a plain `postgresql://` URL to use the psycopg driver.
+
+        Supabase (and most providers) hand out connection strings that start
+        with `postgresql://`. SQLAlchemy needs an explicit driver dialect to
+        use psycopg 3, so we rewrite the scheme to `postgresql+psycopg://`.
+        URLs that already specify a driver (e.g. `postgresql+psycopg://`)
+        are left untouched.
+        """
+        if not value:
+            return value
+
+        value = value.strip()
+        if not value:
+            return None
+
+        if value.startswith("postgresql://"):
+            value = "postgresql+psycopg://" + value[len("postgresql://") :]
+
+        return value
+
+    @property
+    def masked_database_url(self) -> str | None:
+        """A safe, credential-free version of database_url for logging.
+
+        Returns something like 'postgresql+psycopg://***@host:port/dbname'
+        — never the username, password, or full connection string.
+        """
+        if not self.database_url:
+            return None
+
+        parts = urlsplit(self.database_url)
+        netloc = parts.hostname or ""
+        if parts.port:
+            netloc = f"{netloc}:{parts.port}"
+        masked_netloc = f"***@{netloc}" if netloc else "***"
+
+        return urlunsplit((parts.scheme, masked_netloc, parts.path, "", ""))
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return a cached Settings instance.
+
+    Using lru_cache means the .env file is only parsed once per process.
+    """
+    return Settings()

@@ -1,0 +1,156 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f7f2ef;
+  --surface: #fffaf7;
+  --surface-strong: #ffffff;
+
+  --foreground: #241516;
+  --muted: #79696a;
+  --border: #eadfda;
+
+  --brand: #5b0f22;
+  --brand-hover: #74142b;
+  --brand-soft: #f5e8ec;
+
+  --gold: #b88746;
+  --success: #2f7d4a;
+  --warning: #a86f18;
+
+  --shadow-soft:
+    0 10px 40px rgba(77, 35, 44, 0.08);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(
+      circle at top right,
+      rgba(184, 135, 70, 0.08),
+      transparent 28%
+    ),
+    var(--background);
+
+  color: var(--foreground);
+  font-family:
+    Arial,
+    Helvetica,
+    sans-serif;
+}
+
+h1,
+h2,
+h3,
+h4,
+.brand-serif {
+  font-family:
+    Georgia,
+    "Times New Roman",
+    serif;
+}
+
+button,
+a,
+input,
+textarea {
+  font: inherit;
+}
+
+::selection {
+  background: var(--brand);
+  color: white;
+}
+
+.oc-container {
+  width: min(1180px, calc(100% - 40px));
+  margin-inline: auto;
+}
+
+.oc-card {
+  background: rgba(255, 250, 247, 0.92);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow-soft);
+}
+
+.oc-button-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  border: 0;
+  border-radius: 10px;
+
+  background: var(--brand);
+  color: white;
+
+  padding: 13px 20px;
+
+  font-weight: 700;
+
+  cursor: pointer;
+
+  transition:
+    transform 160ms ease,
+    background 160ms ease;
+}
+
+.oc-button-primary:hover {
+  background: var(--brand-hover);
+  transform: translateY(-1px);
+}
+
+.oc-button-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.oc-button-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  border: 1px solid var(--border);
+  border-radius: 10px;
+
+  background: var(--surface-strong);
+  color: var(--foreground);
+
+  padding: 12px 18px;
+
+  font-weight: 650;
+
+  cursor: pointer;
+}
+
+.oc-chip {
+  display: inline-flex;
+  align-items: center;
+
+  border: 1px solid var(--border);
+  border-radius: 999px;
+
+  background: rgba(255, 255, 255, 0.72);
+
+  padding: 7px 11px;
+
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@media (max-width: 700px) {
+  .oc-container {
+    width: min(100% - 24px, 1180px);
+  }
+}
