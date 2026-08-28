@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 
 import "./globals.css";
 
-import { SiteShell } from "@/components/layout/site-shell";
+import Navbar from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
 
 export const metadata: Metadata = {
   title: "OccasionCart AI",
-  description:
-    "AI-powered occasion shopping.",
+  description: "AI-powered occasion shopping.",
 };
 
 export default function RootLayout({
@@ -16,14 +16,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      data-scroll-behavior="smooth"
-    >
+    <html lang="en" data-scroll-behavior="smooth">
       <body>
-        <SiteShell>
-          {children}
-        </SiteShell>
+        <Navbar />
+
+        {children}
+
+        <Footer />
       </body>
     </html>
   );

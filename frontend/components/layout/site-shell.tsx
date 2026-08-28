@@ -1,28 +1,30 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 
-import { Navbar } from "@/components/layout/navbar";
+import Navbar from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 
 export function SiteShell({
   children,
 }: {
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   const pathname = usePathname();
 
-  const isMerchant =
-    pathname.startsWith("/merchant");
+  const isMerchantRoute = pathname.startsWith("/merchant");
 
-  if (isMerchant) {
+  if (isMerchantRoute) {
     return <>{children}</>;
   }
 
   return (
     <>
       <Navbar />
+
       {children}
+
       <Footer />
     </>
   );

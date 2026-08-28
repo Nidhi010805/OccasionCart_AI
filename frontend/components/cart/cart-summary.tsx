@@ -6,6 +6,7 @@ import {
   BudgetMeter,
 } from "./budget-meter";
 
+
 export function CartSummary({
   cart,
 }: {
@@ -13,12 +14,8 @@ export function CartSummary({
 }) {
   return (
     <BudgetMeter
-      total={
-        cart.total_paise
-      }
-      budget={
-        cart.budget_paise
-      }
+      total={cart.total_paise}
+      budget={cart.budget_paise}
       remaining={
         cart.remaining_paise
       }
