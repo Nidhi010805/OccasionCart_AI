@@ -1,4 +1,5 @@
-"""Merchant/analytics routes. Endpoints not implemented yet."""
+"""Merchant-facing audit routes."""
+
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
@@ -6,14 +7,17 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.schemas.audit import AuditTrailResponse
-from app.services.audit_service import get_session_audit_events
+from app.services.audit_service import (
+    get_session_audit_events,
+)
 
-from fastapi import APIRouter
 
 router = APIRouter(
     prefix="/merchant",
     tags=["Merchant"],
 )
+
+
 @router.get(
     "/sessions/{session_id}/audit",
     response_model=AuditTrailResponse,

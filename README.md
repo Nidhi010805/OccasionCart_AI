@@ -1,237 +1,99 @@
-# OccasionCart API
+# OccasionCart AI — Growth & Agentic Commerce
 
-## Overview
+OccasionCart is an agentic-commerce demo built for the
+**AI Growth & Agentic Commerce** theme.
 
-OccasionCart API is the backend for **OccasionCart AI**, an agentic-commerce
-application. Users will describe an occasion, outfit, budget, and
-preferences, and an AI agent will build and modify a complete shopping cart,
-then take an explicitly approved cart through Razorpay Test Mode checkout.
+It has two connected surfaces:
 
-This repository currently contains only the **backend foundation** —
-project structure, configuration, and infrastructure. No business logic has
-been implemented yet.
+1. A conversational shopper agent that turns occasion +
+   budget + preferences into a real merchant cart,
+   supports refinements and cross-sells, requires explicit
+   approval, then checks out through Razorpay Test Mode.
 
-## Current Status
+2. An AI Buyer Gateway that makes the merchant
+   machine-transactable through a structured catalog,
+   bounded quotes, explicit delegated authorization and
+   a Razorpay Test Mode order handoff.
 
-**Foundation setup only. Business modules not implemented yet.**
 
-## Tech Stack
+## Why it meets the bar
 
-- FastAPI
-- PostgreSQL
-- SQLAlchemy
-- Alembic
-- Pydantic
-- Razorpay SDK
-- Pytest
+Every money action is explainable, bounded and gated:
 
-## Project Structure
+- Prices are integer paise from real catalog rows;
+  the agent does not invent products or prices.
 
-```text
-backend/
-│
-├── app/
-│   ├── __init__.py
-│   ├── main.py
-│   │
-│   ├── api/
-│   │   ├── __init__.py
-│   │   ├── router.py
-│   │   ├── health.py
-│   │   ├── products.py
-│   │   ├── sessions.py
-│   │   ├── carts.py
-│   │   ├── approvals.py
-│   │   ├── checkout.py
-│   │   ├── payments.py
-│   │   └── merchant.py
-│   │
-│   ├── models/
-│   │   ├── __init__.py
-│   │   ├── base.py
-│   │   ├── product.py
-│   │   ├── shopping_session.py
-│   │   ├── cart.py
-│   │   ├── approval.py
-│   │   ├── order.py
-│   │   └── audit_event.py
-│   │
-│   ├── schemas/
-│   │   ├── __init__.py
-│   │   ├── common.py
-│   │   ├── product.py
-│   │   ├── shopping_session.py
-│   │   ├── cart.py
-│   │   ├── approval.py
-│   │   ├── checkout.py
-│   │   └── merchant.py
-│   │
-│   ├── services/
-│   │   ├── __init__.py
-│   │   ├── product_service.py
-│   │   ├── session_service.py
-│   │   ├── cart_service.py
-│   │   ├── policy_service.py
-│   │   ├── approval_service.py
-│   │   ├── inventory_service.py
-│   │   ├── checkout_service.py
-│   │   ├── razorpay_service.py
-│   │   ├── audit_service.py
-│   │   └── analytics_service.py
-│   │
-│   ├── core/
-│   │   ├── __init__.py
-│   │   ├── config.py
-│   │   ├── database.py
-│   │   ├── exceptions.py
-│   │   └── logging.py
-│   │
-│   └── utils/
-│       ├── __init__.py
-│       └── money.py
-│
-├── alembic/
-│   ├── versions/
-│   ├── env.py
-│   ├── script.py.mako
-│   └── README
-│
-├── scripts/
-│   ├── __init__.py
-│   └── seed_products.py
-│
-├── tests/
-│   ├── __init__.py
-│   ├── conftest.py
-│   ├── test_health.py
-│   └── test_money.py
-│
-├── .env
-├── .env.example
-├── .gitignore
-├── alembic.ini
-├── pyproject.toml
-├── requirements.txt
-├── requirements-dev.txt
-├── pytest.ini
-└── README.md
-```
+- Cart mutations are checked for product activity,
+  stock, quantity and session budget.
 
-## Setup
+- Human checkout requires approval of the exact
+  cart version and amount.
 
-### Clone/Open project
+- AI-buyer checkout requires `buyer_authorized=true`,
+  an exact deterministic `quote_id`, and a
+  server-enforced `max_amount_paise` ceiling.
 
-Open the `backend/` folder in VS Code.
+- Execution re-computes price and stock immediately
+  before creating an order; a changed quote returns
+  `409 QUOTE_CHANGED` instead of spending.
 
-### Create virtual environment
+- Razorpay Test Mode order creation happens only
+  after checkout validation.
 
-Windows:
+- Payment completion requires server-side Razorpay
+  signature verification.
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-```
+- Session, agent, cart, approval, checkout, recovery,
+  cross-sell and payment events are available in the
+  merchant audit trail.
 
-macOS/Linux:
 
-```bash
-python -m venv .venv
-source .venv/bin/activate
-```
+## AI Buyer Gateway
 
-### Install
+Open the merchant portal and select:
 
-```bash
-pip install -r requirements-dev.txt
-```
+**AI Buyer Gateway**
 
-### Environment
+The live manifest describes the machine interface
+and its safety contract.
 
-```bash
-copy .env.example .env
-```
 
-or:
+### Discover capabilities
 
-```bash
-cp .env.example .env
-```
+GET:
 
-Then fill in `DATABASE_URL`, `RAZORPAY_KEY_ID`, and `RAZORPAY_KEY_SECRET`
-with your own values. Never commit real credentials.
+`/api/v1/commerce/manifest`
 
-### Run
 
-```bash
-uvicorn app.main:app --reload
-```
+### Read agent-ready catalog
 
-### API Docs
+GET:
 
-```text
-http://127.0.0.1:8000/docs
-```
+`/api/v1/commerce/catalog`
 
-### ReDoc
+Only active, in-stock products are returned in a
+predictable structured shape.
 
-```text
-http://127.0.0.1:8000/redoc
-```
 
-### Health
+### Create a bounded quote
 
-```text
-http://127.0.0.1:8000/api/v1/health
-http://127.0.0.1:8000/api/v1/health/db
-```
+POST:
 
-### Tests
+`/api/v1/commerce/quote`
 
-```bash
-pytest -v
-```
+Example:
 
-### Formatting
-
-```bash
-ruff check .
-black --check .
-```
-
-## Database
-
-Set `DATABASE_URL` in your `.env` file to a PostgreSQL connection string,
-for example:
-
-```env
-DATABASE_URL=postgresql+psycopg://user:password@localhost:5432/occasioncart
-```
-
-PostgreSQL (or a managed Postgres provider such as Supabase) will be used
-for all persistence. SQLite is intentionally not supported, even as a
-fallback — if `DATABASE_URL` is unset, database-dependent routes report
-`not_configured` rather than silently using a different database engine.
-
-Once models are defined, run Alembic migrations with:
-
-```bash
-alembic revision --autogenerate -m "description"
-alembic upgrade head
-```
-
-## Planned Backend Modules
-
-The following modules have file scaffolding in place but **no logic
-implemented yet**:
-
-- Products
-- Shopping sessions
-- Cart
-- Policy engine
-- Approval system
-- Audit trail
-- Razorpay checkout
-- Merchant analytics
-- Agent tools
-
-These will be built out in future tasks.
+```json
+{
+  "items": [
+    {
+      "sku": "JEW-KUNDAN-001",
+      "quantity": 1
+    },
+    {
+      "sku": "CLUTCH-PEARL-001",
+      "quantity": 1
+    }
+  ],
+  "max_amount_paise": 600000
+}

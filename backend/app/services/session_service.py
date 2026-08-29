@@ -5,7 +5,10 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.shopping_session import ShoppingSession, SessionStatus
+from app.models.shopping_session import (
+    ShoppingSession,
+    SessionStatus,
+)
 from app.schemas.shopping_session import (
     ShoppingSessionCreate,
     ShoppingSessionUpdate,
@@ -20,6 +23,8 @@ from app.services.audit_service import log_event
 def create_session(
     db: Session,
     data: ShoppingSessionCreate,
+    *,
+    actor_type: AuditActorType = AuditActorType.USER,
 ) -> ShoppingSession:
     session = ShoppingSession(
         raw_user_prompt=data.raw_user_prompt,
@@ -41,12 +46,14 @@ def create_session(
         db,
         session_id=session.id,
         event_type=AuditEventType.SESSION_CREATED,
-        actor_type=AuditActorType.USER,
+        actor_type=actor_type,
         message="Shopping session created.",
         metadata={
             "budget_paise": session.budget_paise,
             "occasion": session.occasion,
-            "priority_categories": session.priority_categories,
+            "priority_categories": (
+                session.priority_categories
+            ),
         },
         commit=False,
     )
@@ -56,11 +63,14 @@ def create_session(
 
     return session
 
+
 def get_session_by_id(
     db: Session,
     session_id: UUID,
 ) -> ShoppingSession | None:
-    statement = select(ShoppingSession).where(
+    statement = select(
+        ShoppingSession
+    ).where(
         ShoppingSession.id == session_id
     )
 
@@ -77,12 +87,19 @@ def update_session(
     )
 
     previous_values = {
-        field: getattr(session, field)
+        field: getattr(
+            session,
+            field,
+        )
         for field in update_data
     }
 
     for field, value in update_data.items():
-        setattr(session, field, value)
+        setattr(
+            session,
+            field,
+            value,
+        )
 
     log_event(
         db,
@@ -91,7 +108,9 @@ def update_session(
         actor_type=AuditActorType.USER,
         message="Shopping session context updated.",
         metadata={
-            "changed_fields": list(update_data.keys()),
+            "changed_fields": list(
+                update_data.keys()
+            ),
             "previous_values": previous_values,
             "new_values": update_data,
         },
@@ -113,8 +132,9 @@ def set_session_status(
     """
     Internal helper for future phases.
 
-    Cart, approval and checkout services will use this method
-    instead of allowing the frontend to freely change status.
+    Cart, approval and checkout services will use
+    this method instead of allowing the frontend
+    to freely change status.
     """
 
     session.status = status

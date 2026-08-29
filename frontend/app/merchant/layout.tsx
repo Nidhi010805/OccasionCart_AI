@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-
 import {
-  BarChart3,
   LayoutDashboard,
+  BarChart3,
+  Bot,
   ScrollText,
   Settings,
-  Sparkles,
+  ShoppingBag,
 } from "lucide-react";
 
 export default function MerchantLayout({
@@ -18,204 +18,227 @@ export default function MerchantLayout({
 }) {
   const pathname = usePathname();
 
-  const isActive = (path: string) => pathname === path;
+  const links = [
+    {
+      href: "/merchant",
+      label: "Dashboard",
+      icon: LayoutDashboard,
+    },
+    {
+      href: "/merchant/analytics",
+      label: "Analytics",
+      icon: BarChart3,
+    },
+    {
+      href: "/merchant/agent-commerce",
+      label: "AI Buyer Gateway",
+      icon: Bot,
+    },
+    {
+      href: "/merchant/audit",
+      label: "Audit Trail",
+      icon: ScrollText,
+    },
+    {
+      href: "/merchant/settings",
+      label: "Settings",
+      icon: Settings,
+    },
+  ];
+
+  const isActive = (href: string) => {
+    if (href === "/merchant") {
+      return pathname === "/merchant";
+    }
+
+    return pathname.startsWith(href);
+  };
 
   return (
     <div className="merchant-shell">
       <aside className="merchant-sidebar">
         <div className="merchant-brand">
-          <div className="merchant-brand-icon">
-            <Sparkles size={18} />
-          </div>
+          <div className="merchant-logo">OC</div>
 
           <div>
-            <strong>Merchant Portal</strong>
-            <small>OccasionCart AI</small>
+            <strong>OccasionCart</strong>
+            <span>Merchant Portal</span>
           </div>
         </div>
 
         <nav className="merchant-nav">
-          <Link
-            href="/merchant"
-            className={isActive("/merchant") ? "active" : ""}
-          >
-            <LayoutDashboard size={17} />
-            Dashboard
-          </Link>
+          {links.map((item) => {
+            const Icon = item.icon;
+            const active = isActive(item.href);
 
-          <Link
-            href="/merchant/analytics"
-            className={isActive("/merchant/analytics") ? "active" : ""}
-          >
-            <BarChart3 size={17} />
-            Analytics
-          </Link>
-
-          <Link
-            href="/merchant/audit"
-            className={isActive("/merchant/audit") ? "active" : ""}
-          >
-            <ScrollText size={17} />
-            Audit Trail
-          </Link>
-
-          <Link
-            href="/merchant/settings"
-            className={isActive("/merchant/settings") ? "active" : ""}
-          >
-            <Settings size={17} />
-            Settings
-          </Link>
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`merchant-nav-link ${
+                  active ? "active" : ""
+                }`}
+              >
+                <Icon size={18} />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
         </nav>
 
-        <Link href="/shop" className="back-shopper">
-          Back to shopper
-        </Link>
+        <div className="merchant-sidebar-bottom">
+          <Link
+            href="/shop"
+            className="merchant-shop-link"
+          >
+            <ShoppingBag size={17} />
+            <span>Back to shopper</span>
+          </Link>
+        </div>
       </aside>
 
-      <div className="merchant-content">
+      <main className="merchant-content">
         {children}
-      </div>
+      </main>
 
       <style jsx global>{`
         .merchant-shell {
           min-height: 100vh;
-          display: grid;
-          grid-template-columns: 230px minmax(0, 1fr);
-          background: #fbf7f4;
+          display: flex;
+          background: #fbf8f6;
         }
 
         .merchant-sidebar {
+          width: 250px;
+          min-height: 100vh;
           position: sticky;
           top: 0;
-          height: 100vh;
-          padding: 26px 16px;
+          align-self: flex-start;
           display: flex;
           flex-direction: column;
+          padding: 24px 16px;
+          border-right: 1px solid #eadfe0;
           background: #fffdfb;
-          border-right: 1px solid var(--border);
+          flex-shrink: 0;
         }
 
         .merchant-brand {
           display: flex;
           align-items: center;
           gap: 11px;
-          padding: 0 8px 28px;
+          padding: 4px 8px 24px;
+          border-bottom: 1px solid #f0e5e4;
         }
 
-        .merchant-brand-icon {
-          width: 36px;
-          height: 36px;
+        .merchant-logo {
+          width: 39px;
+          height: 39px;
           display: grid;
           place-items: center;
-          border-radius: 999px;
-          background: var(--brand-soft);
-          color: var(--brand);
-          flex-shrink: 0;
+          border-radius: 11px;
+          background: #5b1026;
+          color: #ffffff;
+          font-size: 12px;
+          font-weight: 900;
+          letter-spacing: 0.04em;
         }
 
         .merchant-brand strong {
           display: block;
-          font-family: Georgia, "Times New Roman", serif;
-          font-size: 17px;
-          color: var(--brand);
+          color: #541023;
+          font-size: 14px;
         }
 
-        .merchant-brand small {
+        .merchant-brand span {
           display: block;
           margin-top: 2px;
-          color: var(--muted);
+          color: #8b767c;
           font-size: 10px;
         }
 
         .merchant-nav {
-          display: grid;
-          gap: 6px;
+          display: flex;
+          flex-direction: column;
+          gap: 5px;
+          margin-top: 22px;
         }
 
-        .merchant-nav a {
-          min-height: 42px;
+        .merchant-nav-link {
+          display: flex;
+          align-items: center;
+          gap: 11px;
+          padding: 11px 12px;
+          border-radius: 10px;
+          color: #756166;
+          text-decoration: none;
+          font-size: 13px;
+          font-weight: 600;
+          transition:
+            background 0.2s,
+            color 0.2s;
+        }
+
+        .merchant-nav-link:hover {
+          background: #f9f0f2;
+          color: #5b1026;
+        }
+
+        .merchant-nav-link.active {
+          background: #f5e8ec;
+          color: #5b1026;
+          font-weight: 800;
+        }
+
+        .merchant-sidebar-bottom {
+          margin-top: auto;
+          padding-top: 20px;
+          border-top: 1px solid #f0e5e4;
+        }
+
+        .merchant-shop-link {
           display: flex;
           align-items: center;
           gap: 10px;
-          padding: 0 12px;
-          border-radius: 9px;
-          text-decoration: none;
-          color: var(--muted);
-          font-size: 13px;
-          transition:
-            background 160ms ease,
-            color 160ms ease;
-        }
-
-        .merchant-nav a:hover {
-          background: var(--brand-soft);
-          color: var(--brand);
-        }
-
-        .merchant-nav a.active {
-          background: #6f263c;
-          color: white;
-          font-weight: 700;
-        }
-
-        .back-shopper {
-          margin-top: auto;
-          display: flex;
-          justify-content: center;
-          align-items: center;
-          min-height: 42px;
-          border-radius: 9px;
-          background: var(--brand);
-          color: white;
+          padding: 11px 12px;
+          border-radius: 10px;
+          color: #756166;
           text-decoration: none;
           font-size: 12px;
           font-weight: 700;
         }
 
-        .back-shopper:hover {
-          background: var(--brand-hover);
+        .merchant-shop-link:hover {
+          background: #f9f0f2;
+          color: #5b1026;
         }
 
         .merchant-content {
+          flex: 1;
           min-width: 0;
+          min-height: 100vh;
         }
 
-        @media (max-width: 760px) {
-          .merchant-shell {
-            grid-template-columns: 1fr;
+        @media (max-width: 820px) {
+          .merchant-sidebar {
+            width: 74px;
+            padding: 20px 10px;
           }
 
-          .merchant-sidebar {
-            position: static;
-            height: auto;
-            width: 100%;
-            padding: 12px 14px;
-            flex-direction: row;
-            align-items: center;
-            overflow-x: auto;
+          .merchant-brand > div:last-child,
+          .merchant-nav-link span,
+          .merchant-shop-link span {
+            display: none;
           }
 
           .merchant-brand {
-            padding: 0 16px 0 0;
-            flex-shrink: 0;
+            justify-content: center;
+            padding-left: 0;
+            padding-right: 0;
           }
 
-          .merchant-brand small {
-            display: none;
-          }
-
-          .merchant-nav {
-            display: flex;
-            gap: 4px;
-          }
-
-          .merchant-nav a {
-            white-space: nowrap;
-          }
-
-          .back-shopper {
-            display: none;
+          .merchant-nav-link,
+          .merchant-shop-link {
+            justify-content: center;
           }
         }
       `}</style>

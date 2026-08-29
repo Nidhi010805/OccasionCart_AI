@@ -11,6 +11,7 @@ from app.api import approvals, carts, checkout, health, merchant, payments, prod
 from app.api import dev
 from app.api import analytics
 from app.api import agent
+from app.api import commerce
 
 api_router = APIRouter()
 
@@ -25,3 +26,4 @@ api_router.include_router(merchant.router)
 api_router.include_router(dev.router)
 api_router.include_router(analytics.router)
 api_router.include_router(agent.router)
+api_router.include_router(commerce.router)
