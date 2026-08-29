@@ -8,11 +8,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.approval import ApprovalStatus
-from app.models.cart import Cart, CartItem
+from app.models.cart import Cart, CartItem, CartStatus
 from app.models.product import Product
 from app.models.shopping_session import ShoppingSession
 from app.models.audit_event import AuditActorType, AuditEventType
-from app.services.approval_service import get_active_approval
+from app.services.approval_service import get_latest_approval
 from app.services.audit_service import log_event
 from app.models.order import Order, OrderStatus
 from app.services.razorpay_service import (
@@ -30,6 +30,9 @@ from app.services.product_service import (
 
 class CheckoutViolationCode(str, Enum):
     CART_NOT_FOUND = "CART_NOT_FOUND"
+    CART_CANCELLED = "CART_CANCELLED"
+    CART_ALREADY_COMPLETED = "CART_ALREADY_COMPLETED"
+    CART_CHANGED_BEFORE_PAYMENT = "CART_CHANGED_BEFORE_PAYMENT"
     EMPTY_CART = "EMPTY_CART"
     SESSION_NOT_FOUND = "SESSION_NOT_FOUND"
     PRODUCT_NOT_FOUND = "PRODUCT_NOT_FOUND"
@@ -116,6 +119,24 @@ def validate_pre_checkout(
                     message="Cart not found.",
                 )
             ],
+        )
+
+    if cart.status == CartStatus.CANCELLED:
+        violations.append(
+            CheckoutViolation(
+                code=CheckoutViolationCode.CART_CANCELLED,
+                message=(
+                    "This cart has been cancelled and cannot be checked out."
+                ),
+            )
+        )
+
+    elif cart.status == CartStatus.COMPLETED:
+        violations.append(
+            CheckoutViolation(
+                code=CheckoutViolationCode.CART_ALREADY_COMPLETED,
+                message="This cart has already been completed.",
+            )
         )
 
     shopping_session = _get_session(
@@ -214,7 +235,7 @@ def validate_pre_checkout(
             )
         )
 
-    approval = get_active_approval(
+    approval = get_latest_approval(
         db,
         cart.id,
     )
@@ -228,23 +249,32 @@ def validate_pre_checkout(
         )
 
     else:
-        if approval.status != ApprovalStatus.ACTIVE:
-            violations.append(
-                CheckoutViolation(
-                    code=CheckoutViolationCode.APPROVAL_REQUIRED,
-                    message="The current cart does not have an active approval.",
-                )
-            )
-
         if approval.cart_version != cart.version:
             violations.append(
                 CheckoutViolation(
-                    code=CheckoutViolationCode.APPROVAL_VERSION_MISMATCH,
-                    message="The approved cart version does not match the current cart.",
+                    code=(
+                        CheckoutViolationCode
+                        .APPROVAL_VERSION_MISMATCH
+                    ),
+                    message=(
+                        "Your cart changed after the previous approval. "
+                        "Please review and approve the updated cart."
+                    ),
                     details={
                         "approved_version": approval.cart_version,
                         "current_version": cart.version,
                     },
+                )
+            )
+
+        elif approval.status != ApprovalStatus.ACTIVE:
+            violations.append(
+                CheckoutViolation(
+                    code=CheckoutViolationCode.APPROVAL_REQUIRED,
+                    message=(
+                        "The current cart does not have an active approval. "
+                        "Please review and approve the cart before checkout."
+                    ),
                 )
             )
 
@@ -527,15 +557,107 @@ def create_payment_order(
             "validation": validation,
         }
 
-    cart = _get_cart(
-        db,
-        cart_id,
+    validated_cart_version = validation.cart_version
+    validated_amount_paise = validation.amount_paise
+
+    # Revalidate immediately before any order reuse or Razorpay call. This
+    # prevents an earlier successful validation from authorizing a changed cart.
+    final_validation = validate_pre_checkout(
+        db=db,
+        cart_id=cart_id,
     )
 
-    if cart is None:
+    if not final_validation.valid:
         return {
             "success": False,
-            "validation": validation,
+            "validation": final_validation,
+        }
+
+    # Hold the authoritative cart row lock through the provider call and
+    # local order commit so cart mutations cannot commit between the guard
+    # and payment-order creation.
+    locked_cart = db.execute(
+        select(Cart)
+        .where(Cart.id == cart_id)
+        .with_for_update()
+    ).scalar_one_or_none()
+
+    approval = (
+        get_latest_approval(
+            db,
+            cart_id,
+        )
+        if locked_cart is not None
+        else None
+    )
+
+    cart_changed_before_payment = (
+        locked_cart is None
+        or locked_cart.version != validated_cart_version
+        or locked_cart.total_paise != validated_amount_paise
+        or locked_cart.status in {
+            CartStatus.CANCELLED,
+            CartStatus.COMPLETED,
+        }
+        or approval is None
+        or approval.status != ApprovalStatus.ACTIVE
+        or approval.cart_version != locked_cart.version
+        or approval.approved_amount_paise != locked_cart.total_paise
+    )
+
+    if cart_changed_before_payment:
+        current_cart_version = (
+            locked_cart.version
+            if locked_cart is not None
+            else None
+        )
+        conflict_validation = CheckoutValidationResult(
+            valid=False,
+            cart_id=cart_id,
+            cart_version=current_cart_version,
+            amount_paise=(
+                locked_cart.total_paise
+                if locked_cart is not None
+                else None
+            ),
+            violations=[
+                CheckoutViolation(
+                    code=(
+                        CheckoutViolationCode
+                        .CART_CHANGED_BEFORE_PAYMENT
+                    ),
+                    message=(
+                        "Your cart changed before payment could begin. "
+                        "Please review and approve the latest cart."
+                    ),
+                    details={
+                        "validated_cart_version": validated_cart_version,
+                        "current_cart_version": current_cart_version,
+                        "reason": "CART_CHANGED_BEFORE_PAYMENT",
+                    },
+                )
+            ],
+        )
+
+        if locked_cart is not None:
+            log_event(
+                db,
+                session_id=locked_cart.session_id,
+                event_type=AuditEventType.CHECKOUT_BLOCKED,
+                actor_type=AuditActorType.SYSTEM,
+                message="Payment order blocked because cart changed after validation.",
+                metadata={
+                    "cart_id": str(locked_cart.id),
+                    "validated_cart_version": validated_cart_version,
+                    "current_cart_version": current_cart_version,
+                    "reason": "CART_CHANGED_BEFORE_PAYMENT",
+                },
+                commit=True,
+            )
+
+        return {
+            "success": False,
+            "validation": conflict_validation,
         }
 
     # Reuse an existing pending Razorpay order for
@@ -543,9 +665,9 @@ def create_payment_order(
     existing_statement = (
         select(Order)
         .where(
-            Order.cart_id == cart.id,
-            Order.cart_version == cart.version,
-            Order.amount_paise == cart.total_paise,
+            Order.cart_id == locked_cart.id,
+            Order.cart_version == locked_cart.version,
+            Order.amount_paise == locked_cart.total_paise,
             Order.status.in_(
                 [
                     OrderStatus.CREATED,
@@ -561,6 +683,7 @@ def create_payment_order(
     )
 
     if existing_order is not None:
+        db.commit()
         return {
             "success": True,
             "order": existing_order,
@@ -568,16 +691,16 @@ def create_payment_order(
         }
 
     receipt = (
-        f"oc_{cart.id.hex[:12]}_{cart.version}"
+        f"oc_{locked_cart.id.hex[:12]}_{locked_cart.version}"
     )
 
     razorpay_order = create_razorpay_order(
-        amount_paise=cart.total_paise,
+        amount_paise=locked_cart.total_paise,
         receipt=receipt,
         notes={
-            "cart_id": str(cart.id),
-            "session_id": str(cart.session_id),
-            "cart_version": str(cart.version),
+            "cart_id": str(locked_cart.id),
+            "session_id": str(locked_cart.session_id),
+            "cart_version": str(locked_cart.version),
         },
     )
 
@@ -589,10 +712,10 @@ def create_payment_order(
         )
 
     order = Order(
-        session_id=cart.session_id,
-        cart_id=cart.id,
-        cart_version=cart.version,
-        amount_paise=cart.total_paise,
+        session_id=locked_cart.session_id,
+        cart_id=locked_cart.id,
+        cart_version=locked_cart.version,
+        amount_paise=locked_cart.total_paise,
         currency="INR",
         razorpay_order_id=remote_order_id,
         status=OrderStatus.PAYMENT_PENDING,
@@ -603,16 +726,16 @@ def create_payment_order(
 
     log_event(
         db,
-        session_id=cart.session_id,
+        session_id=locked_cart.session_id,
         event_type=AuditEventType.RAZORPAY_ORDER_CREATED,
         actor_type=AuditActorType.SYSTEM,
         message="Razorpay Test Mode order created.",
         metadata={
             "local_order_id": str(order.id),
             "razorpay_order_id": remote_order_id,
-            "cart_id": str(cart.id),
-            "cart_version": cart.version,
-            "amount_paise": cart.total_paise,
+            "cart_id": str(locked_cart.id),
+            "cart_version": locked_cart.version,
+            "amount_paise": locked_cart.total_paise,
             "currency": "INR",
         },
         commit=False,
@@ -655,6 +778,25 @@ def apply_recovery_replacement(
             "Affected product is not in the cart."
         )
 
+    previous_cart_version = cart.version
+    previous_total_paise = cart.total_paise
+    recovery_reason = "RECOVERY_REPLACEMENT"
+    affected_product = _get_product(
+        db,
+        old_product_id,
+    )
+
+    if affected_product is None:
+        recovery_reason = "PRODUCT_NOT_FOUND"
+    elif not affected_product.is_active:
+        recovery_reason = "PRODUCT_INACTIVE"
+    elif affected_product.stock_quantity < old_item.quantity:
+        recovery_reason = "PRODUCT_OUT_OF_STOCK"
+    elif affected_product.price_paise != old_item.unit_price_paise:
+        recovery_reason = "PRICE_CHANGED"
+
+    # replace_product creates the next cart version and centrally invalidates
+    # any active approval for the previous version.
     updated_cart = replace_product(
         db=db,
         cart_id=cart.id,
@@ -680,8 +822,11 @@ def apply_recovery_replacement(
             "replacement_product_id": str(
                 replacement_product_id
             ),
+            "previous_cart_version": previous_cart_version,
             "new_cart_version": updated_cart.version,
+            "previous_total_paise": previous_total_paise,
             "new_total_paise": updated_cart.total_paise,
+            "reason": recovery_reason,
             "approval_required": True,
         },
         commit=True,

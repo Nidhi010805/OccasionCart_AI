@@ -4,14 +4,16 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.models.audit_event import (
+    AuditActorType,
+    AuditEventType,
+)
 from app.schemas.cart import (
     CartItemAdd,
     CartItemReplace,
     CartRead,
 )
-from app.services.policy_service import (
-    PolicyViolationError,
-)
+from app.services.audit_service import log_event
 from app.services.cart_service import (
     CartItemNotFoundError,
     CartNotFoundError,
@@ -28,7 +30,9 @@ from app.services.cart_service import (
     remove_product,
     replace_product,
 )
-
+from app.services.policy_service import (
+    PolicyViolationError,
+)
 
 router = APIRouter(
     tags=["Carts"],
@@ -197,6 +201,15 @@ def add_cart_item(
     payload: CartItemAdd,
     db: Session = Depends(get_db),
 ) -> CartRead:
+    previous_total_paise = None
+    if payload.source == "cross_sell":
+        existing_cart = get_cart_by_id(db, cart_id)
+        previous_total_paise = (
+            existing_cart.total_paise
+            if existing_cart is not None
+            else None
+        )
+
     try:
         cart = add_product(
             db=db,
@@ -212,6 +225,31 @@ def add_cart_item(
         db,
         cart.session_id,
     )
+
+    if payload.source == "cross_sell":
+        log_event(
+            db,
+            session_id=cart.session_id,
+            event_type=AuditEventType.CROSS_SELL_ACCEPTED,
+            actor_type=AuditActorType.USER,
+            message="Customer added an optional product to the look.",
+            metadata={
+                "cart_id": str(cart.id),
+                "product_id": str(payload.product_id),
+                "cart_version": cart.version,
+                "old_total_paise": previous_total_paise,
+                "new_total_paise": cart.total_paise,
+                "added_value_paise": (
+                    cart.total_paise - previous_total_paise
+                    if previous_total_paise is not None
+                    else None
+                ),
+                "remaining_budget_paise": (
+                    shopping_session.budget_paise - cart.total_paise
+                ),
+            },
+            commit=True,
+        )
 
     return build_cart_response(
         cart,

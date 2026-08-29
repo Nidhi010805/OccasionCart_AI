@@ -1,12 +1,21 @@
 """Tests for the commerce audit trail."""
 
 import uuid
+from datetime import datetime, timezone
+from decimal import Decimal
 
 from fastapi.testclient import TestClient
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.models.audit_event import (
+    AuditActorType,
+    AuditEvent,
+    AuditEventType,
+)
 from app.models.product import Product, ProductCategory
 from app.models.shopping_session import ShoppingSession
+from app.services.audit_service import log_event
 
 
 def _make_product(
@@ -229,3 +238,58 @@ def test_cart_change_invalidates_approval_and_logs_it(
     assert "APPROVAL_GRANTED" in event_types
     assert "APPROVAL_INVALIDATED" in event_types
     assert "PRODUCT_ADDED" in event_types
+
+
+def test_cross_sell_audit_metadata_is_json_safe(
+    db_session: Session,
+) -> None:
+    session = ShoppingSession(
+        budget_paise=800000,
+        occasion="wedding",
+    )
+    db_session.add(session)
+    db_session.commit()
+    db_session.refresh(session)
+
+    class OfferDetails(BaseModel):
+        accepted_at: datetime
+        amount: Decimal
+
+    offer_id = uuid.uuid4()
+    accepted_at = datetime.now(timezone.utc)
+
+    log_event(
+        db_session,
+        session_id=session.id,
+        event_type=AuditEventType.CROSS_SELL_OFFERED,
+        actor_type=AuditActorType.AGENT,
+        message="Optional complementary products were offered.",
+        metadata={
+            "offer_id": offer_id,
+            "event_time": accepted_at,
+            "event_type": AuditEventType.CROSS_SELL_OFFERED,
+            "actor_type": AuditActorType.AGENT,
+            "details": OfferDetails(
+                accepted_at=accepted_at,
+                amount=Decimal("1299.00"),
+            ),
+        },
+        commit=True,
+    )
+
+    event = db_session.query(AuditEvent).filter(
+        AuditEvent.session_id == session.id,
+        AuditEvent.event_type == AuditEventType.CROSS_SELL_OFFERED,
+    ).one()
+
+    assert event.metadata_json["offer_id"] == str(offer_id)
+    assert event.metadata_json["event_time"] == accepted_at.isoformat()
+    assert event.metadata_json["event_type"] == "CROSS_SELL_OFFERED"
+    assert event.metadata_json["actor_type"] == "AGENT"
+    assert event.metadata_json["details"]["accepted_at"] == (
+        OfferDetails(
+            accepted_at=accepted_at,
+            amount=Decimal("1299.00"),
+        ).model_dump(mode="json")["accepted_at"]
+    )
+    assert event.metadata_json["details"]["amount"] == "1299.00"

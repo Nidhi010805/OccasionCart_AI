@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import type { ReactNode } from "react";
 
 import {
   ArrowLeft,
@@ -10,64 +11,40 @@ import {
   Gem,
   Palette,
   Shirt,
+  ShoppingBag,
   Sparkles,
   Wallet,
 } from "lucide-react";
 
-import {
-  CompleteLook,
-} from "@/components/products/complete-look";
-
-import {
-  useShoppingStore,
-} from "@/store/shopping-store";
-
-import {
-  formatINR,
-} from "@/lib/utils/currency";
-
+import { CompleteLook } from "@/components/products/complete-look";
+import { useShoppingStore } from "@/store/shopping-store";
+import { formatINR } from "@/lib/utils/currency";
 
 export default function PlanPage() {
   const router = useRouter();
-
-  const {
-    intent,
-    plan,
-    cart,
-  } = useShoppingStore();
-
+  const { intent, plan, cart } = useShoppingStore();
 
   if (!cart) {
     return (
       <main className="plan-empty">
         <div className="plan-empty-card">
           <div className="plan-empty-icon">
-            <Sparkles size={24} />
+            <Sparkles size={22} aria-hidden="true" />
           </div>
 
-          <span>
-            NO ACTIVE LOOK
-          </span>
+          <span className="plan-eyebrow">No look yet</span>
 
-          <h1>
-            Let&apos;s build your
-            occasion look first.
-          </h1>
+          <h1>Every great outfit starts with an occasion.</h1>
 
           <p>
-            Tell OccasionCart about your
-            event, budget and preferences.
-            The AI will create a catalog-backed
-            shopping plan for you.
+            Tell us what you&apos;re dressing for, your budget, and
+            anything you already own — we&apos;ll take it from there and
+            build a coordinated look around it.
           </p>
 
-          <button
-            onClick={() =>
-              router.push("/shop")
-            }
-          >
+          <button onClick={() => router.push("/shop")}>
             Build My Look
-            <ArrowRight size={16} />
+            <ArrowRight size={16} aria-hidden="true" />
           </button>
         </div>
 
@@ -76,130 +53,85 @@ export default function PlanPage() {
     );
   }
 
-
-  const categories = [
-    ...new Set(
-      cart.items.map(
-        (item) =>
-          item.category
-      )
-    ),
-  ];
+  const categories = [...new Set(cart.items.map((item) => item.category))];
 
   const spentPercent =
     cart.budget_paise > 0
-      ? Math.min(
-          100,
-          Math.round(
-            (
-              cart.total_paise /
-              cart.budget_paise
-            ) * 100
-          )
-        )
+      ? Math.min(100, Math.round((cart.total_paise / cart.budget_paise) * 100))
       : 0;
-
 
   return (
     <main className="plan-page">
-      <div className="plan-glow plan-glow-left" />
-      <div className="plan-glow plan-glow-right" />
+      <div className="plan-glow plan-glow-left" aria-hidden="true" />
+      <div className="plan-glow plan-glow-right" aria-hidden="true" />
 
       <div className="oc-container plan-container">
-        <button
-          className="plan-back"
-          onClick={() =>
-            router.push("/shop")
-          }
-        >
-          <ArrowLeft size={15} />
+        <button className="plan-back" onClick={() => router.push("/shop")}>
+          <ArrowLeft size={15} aria-hidden="true" />
           Edit my request
         </button>
 
-
         <section className="plan-hero">
-          <div className="plan-eyebrow">
-            <Sparkles size={13} />
-            YOUR AI-CURATED LOOK
-          </div>
+          <span className="plan-eyebrow">Step 2 of 4 · Your look</span>
 
           <h1>
-            Your look,
-            <span> thoughtfully planned.</span>
+            Here&apos;s the look
+            <span> we built around your occasion.</span>
           </h1>
 
           <p>
-            OccasionCart matched your
-            occasion, style and budget
-            with real products from the
-            merchant catalog.
+            Every piece below comes from what you told us — your
+            occasion, your style, your budget — matched against real,
+            in-stock products from the merchant catalog. Nothing is
+            final until you say so.
           </p>
 
           <div className="plan-hero-meta">
             <span>
-              <CheckCircle2 size={13} />
-              Catalog-backed
+              <CheckCircle2 size={14} aria-hidden="true" />
+              Real catalog products
             </span>
-
             <span>
-              <Wallet size={13} />
-              Budget-aware
+              <Wallet size={14} aria-hidden="true" />
+              Fits your budget
             </span>
-
             <span>
-              <Sparkles size={13} />
-              AI-curated
+              <Sparkles size={14} aria-hidden="true" />
+              Built around your occasion
             </span>
           </div>
         </section>
-
 
         <div className="plan-layout">
           <section className="plan-main">
             <div className="plan-intent-card">
               <div className="plan-intent-head">
                 <div>
-                  <span>
-                    YOUR OCCASION
+                  <span className="plan-label">
+                    <span className="plan-step-dot">1</span>
+                    Here&apos;s what we heard
                   </span>
-
-                  <h2>
-                    What we understood
-                  </h2>
+                  <h2>Your occasion, in a nutshell</h2>
                 </div>
 
-                <div className="plan-intent-ai">
-                  <Sparkles size={16} />
+                <div className="plan-intent-icon">
+                  <ShoppingBag size={18} aria-hidden="true" />
                 </div>
               </div>
 
               <div className="plan-intent-grid">
                 <PlanDetail
-                  icon={
-                    <Sparkles size={15} />
-                  }
+                  icon={<Sparkles size={15} aria-hidden="true" />}
                   label="Occasion"
-                  value={
-                    intent?.occasion ??
-                    "Not specified"
-                  }
+                  value={intent?.occasion ?? "Not specified"}
                 />
-
                 <PlanDetail
-                  icon={
-                    <Clock3 size={15} />
-                  }
+                  icon={<Clock3 size={15} aria-hidden="true" />}
                   label="Event time"
-                  value={
-                    intent?.event_time ??
-                    "Not specified"
-                  }
+                  value={intent?.event_time ?? "Not specified"}
                 />
-
                 <PlanDetail
-                  icon={
-                    <Shirt size={15} />
-                  }
+                  icon={<Shirt size={15} aria-hidden="true" />}
                   label="Existing outfit"
                   value={
                     intent?.existing_outfit_type
@@ -212,17 +144,12 @@ export default function PlanPage() {
                       : "None specified"
                   }
                 />
-
                 <PlanDetail
-                  icon={
-                    <Palette size={15} />
-                  }
+                  icon={<Palette size={15} aria-hidden="true" />}
                   label="Style"
                   value={
                     intent?.style_preferences?.length
-                      ? intent.style_preferences.join(
-                          ", "
-                        )
+                      ? intent.style_preferences.join(", ")
                       : "Flexible"
                   }
                 />
@@ -230,154 +157,89 @@ export default function PlanPage() {
 
               {intent?.priority_categories?.length ? (
                 <div className="plan-priority-row">
-                  <strong>
-                    Spend more on
-                  </strong>
-
+                  <strong>Spending more on</strong>
                   <div>
-                    {intent.priority_categories.map(
-                      (category) => (
-                        <span
-                          key={category}
-                        >
-                          {category}
-                        </span>
-                      )
-                    )}
+                    {intent.priority_categories.map((category) => (
+                      <span key={category}>{category}</span>
+                    ))}
                   </div>
                 </div>
               ) : null}
             </div>
 
-
             <div className="plan-section-heading">
               <div>
-                <span>
-                  COMPLETE LOOK
+                <span className="plan-label">
+                  <span className="plan-step-dot">2</span>
+                  The look, put together
                 </span>
-
-                <h2>
-                  Selected pieces &
-                  alternatives
-                </h2>
-
+                <h2>Your complete look</h2>
                 <p>
-                  Your selected products
-                  are ready for the cart.
-                  Extra catalog options
-                  are shown below for
-                  comparison.
+                  Built from everything above. Your selected pieces are
+                  ready for the cart, with a few catalog alternatives
+                  alongside each one in case you&apos;d rather swap
+                  something.
                 </p>
+
+                {plan?.explanation && (
+                  <div className="plan-explanation">
+                    <Sparkles size={14} aria-hidden="true" />
+                    <span>{plan.explanation}</span>
+                  </div>
+                )}
               </div>
 
               <div className="plan-piece-count">
-                <strong>
-                  {cart.items.length}
-                </strong>
-
+                <strong>{cart.items.length}</strong>
                 <span>
-                  curated{" "}
-                  {cart.items.length === 1
-                    ? "piece"
-                    : "pieces"}
+                  curated {cart.items.length === 1 ? "piece" : "pieces"}
                 </span>
               </div>
             </div>
 
-
-            {plan && (
-              <CompleteLook
-                plan={plan}
-              />
-            )}
+            {plan && <CompleteLook plan={plan} />}
           </section>
-
 
           <aside className="plan-summary-wrap">
             <div className="plan-summary">
               <div className="plan-summary-head">
                 <div>
-                  <span>
-                    YOUR BUDGET
+                  <span className="plan-label">
+                    <span className="plan-step-dot">3</span>
+                    Where it stands
                   </span>
-
-                  <h2>
-                    Look allocation
-                  </h2>
+                  <h2>Your budget, mapped out</h2>
                 </div>
-
-                <Wallet
-                  size={19}
-                />
+                <Wallet size={19} aria-hidden="true" />
               </div>
-
 
               <div className="plan-budget-main">
-                <span>
-                  Current look
-                </span>
-
-                <strong>
-                  {formatINR(
-                    cart.total_paise
-                  )}
-                </strong>
-
-                <small>
-                  of{" "}
-                  {formatINR(
-                    cart.budget_paise
-                  )}
-                </small>
+                <span>This look costs</span>
+                <strong>{formatINR(cart.total_paise)}</strong>
+                <small>of your {formatINR(cart.budget_paise)} budget</small>
               </div>
 
-
               <div className="plan-budget-meter">
-                <div
-                  style={{
-                    width: `${spentPercent}%`,
-                  }}
-                />
+                <div style={{ width: `${spentPercent}%` }} />
               </div>
 
               <div className="plan-budget-percent">
-                <span>
-                  {spentPercent}% used
-                </span>
-
-                <span>
-                  {100 - spentPercent}%
-                  available
-                </span>
+                <span>{spentPercent}% used</span>
+                <span>{100 - spentPercent}% available</span>
               </div>
-
 
               <div className="plan-summary-stats">
                 <div>
-                  <span>
-                    Your budget
-                  </span>
-
-                  <strong>
-                    {formatINR(
-                      cart.budget_paise
-                    )}
-                  </strong>
+                  <span>Your budget</span>
+                  <strong>{formatINR(cart.budget_paise)}</strong>
                 </div>
-
                 <div>
-                  <span>
-                    Remaining
-                  </span>
-
+                  <span>Remaining</span>
                   <strong className="plan-remaining">
-                    {formatINR(
-                      cart.remaining_paise
-                    )}
+                    {formatINR(cart.remaining_paise)}
                   </strong>
                 </div>
               </div>
-
 
               <div
                 className={`plan-budget-status ${
@@ -386,65 +248,45 @@ export default function PlanPage() {
                     : "plan-budget-warning"
                 }`}
               >
-                <CheckCircle2
-                  size={18}
-                />
-
+                <CheckCircle2 size={18} aria-hidden="true" />
                 <div>
                   <strong>
                     {cart.within_budget
-                      ? "Within your budget"
-                      : "Budget needs attention"}
+                      ? "Comfortably within budget"
+                      : "A little over budget"}
                   </strong>
-
                   <p>
-                    Product prices are
-                    controlled by the
-                    merchant catalog,
-                    not generated by AI.
+                    {cart.within_budget
+                      ? "Every price here is pulled straight from the merchant catalog — nothing estimated, nothing hidden."
+                      : "Try swapping a piece or two below, or adjust your budget from the previous step."}
                   </p>
                 </div>
               </div>
 
-
               <div className="plan-summary-divider" />
 
-
-              <div className="plan-summary-label">
-                INCLUDED CATEGORIES
-              </div>
+              <div className="plan-label">What&apos;s in this look</div>
 
               <div className="plan-categories">
-                {categories.map(
-                  (category) => (
-                    <span
-                      key={category}
-                    >
-                      <Gem size={11} />
-                      {category}
-                    </span>
-                  )
-                )}
+                {categories.map((category) => (
+                  <span key={category}>
+                    <Gem size={12} aria-hidden="true" />
+                    {category}
+                  </span>
+                ))}
               </div>
-
 
               <button
                 className="plan-review"
-                onClick={() =>
-                  router.push(
-                    "/shop/cart"
-                  )
-                }
+                onClick={() => router.push("/shop/cart")}
               >
-                Review My Cart
-                <ArrowRight
-                  size={16}
-                />
+                Review &amp; Approve
+                <ArrowRight size={16} aria-hidden="true" />
               </button>
 
               <p className="plan-review-note">
-                You can still refine
-                products before approval.
+                <span className="plan-step-dot plan-step-dot-ghost">4</span>
+                Last step — nothing is ordered until you approve it.
               </p>
             </div>
           </aside>
@@ -456,1251 +298,695 @@ export default function PlanPage() {
   );
 }
 
-
 function PlanDetail({
   icon,
   label,
   value,
 }: {
-  icon:
-    React.ReactNode;
+  icon: ReactNode;
   label: string;
   value: string;
 }) {
   return (
     <div className="plan-detail">
-      <div className="plan-detail-icon">
-        {icon}
-      </div>
-
+      <div className="plan-detail-icon">{icon}</div>
       <div>
-        <span>
-          {label}
-        </span>
-
-        <strong>
-          {value}
-        </strong>
+        <span>{label}</span>
+        <strong>{value}</strong>
       </div>
     </div>
   );
 }
 
+/* =========================================
+   STYLES
+   Shares the same type scale, tokens and easing
+   as the homepage — one consistent system.
+========================================= */
 
 function PlanStyles() {
   return (
     <style jsx global>{`
+      .plan-page,
+      .plan-empty {
+        --ink: #241416;
+        --ink-soft: #5c4a4e;
+        --line: #e7dad7;
+        --line-soft: #f1e6e3;
+        --surface: #fffdfb;
+        --radius-sm: 10px;
+        --radius-md: 16px;
+        --radius-lg: 22px;
+        --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+
+        color: var(--ink);
+      }
+
+      .plan-page *,
+      .plan-empty * {
+        box-sizing: border-box;
+      }
+
+      .plan-page :focus-visible,
+      .plan-empty :focus-visible {
+        outline: 2px solid var(--brand, #68172f);
+        outline-offset: 3px;
+        border-radius: 4px;
+      }
+
+      .plan-page h1,
+      .plan-page h2,
+      .plan-empty h1 {
+        font-family: Georgia, "Times New Roman", serif;
+        color: var(--ink);
+        margin: 0;
+      }
+
+      .plan-page p,
+      .plan-empty p {
+        margin: 0;
+        color: var(--ink-soft);
+      }
+
+      .plan-eyebrow,
+      .plan-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--brand, #68172f);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+      }
+
+      .plan-step-dot {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+        display: inline-grid;
+        place-items: center;
+        border-radius: 999px;
+        background: var(--brand, #68172f);
+        color: #fff;
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: 0;
+        text-transform: none;
+      }
+
+      .plan-step-dot-ghost {
+        background: transparent;
+        border: 1px solid var(--line);
+        color: var(--ink-soft);
+      }
+
+      /* ---------- Page shell ---------- */
       .plan-page {
         position: relative;
         isolation: isolate;
-
         min-height: 100vh;
-
         overflow: hidden;
-
-        padding:
-          42px 0 110px;
-
-        background:
-          linear-gradient(
-            180deg,
-            #fffdfb 0%,
-            #faf5f2 55%,
-            #fffdfb 100%
-          );
+        padding: 40px 0 100px;
+        background: linear-gradient(
+          180deg,
+          #fffdfb 0%,
+          #faf5f2 55%,
+          #fffdfb 100%
+        );
       }
-
 
       .plan-glow {
         position: absolute;
-
         z-index: -1;
-
-        border-radius:
-          999px;
-
-        filter:
-          blur(100px);
-
+        border-radius: 999px;
+        filter: blur(100px);
         pointer-events: none;
       }
-
 
       .plan-glow-left {
         width: 380px;
         height: 380px;
-
         top: 160px;
         left: -190px;
-
-        background:
-          rgba(
-            112,
-            38,
-            58,
-            0.08
-          );
+        background: rgba(112, 38, 58, 0.08);
       }
-
 
       .plan-glow-right {
         width: 330px;
         height: 330px;
-
         top: 520px;
         right: -180px;
-
-        background:
-          rgba(
-            223,
-            178,
-            151,
-            0.14
-          );
+        background: rgba(223, 178, 151, 0.14);
       }
 
-
-      .plan-container {
-        max-width:
-          1180px;
+      .oc-container {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 0 24px;
       }
 
-
+      /* ---------- Back link ---------- */
       .plan-back {
         padding: 0;
-
         border: 0;
-
-        display:
-          inline-flex;
-
-        align-items:
-          center;
-
+        display: inline-flex;
+        align-items: center;
         gap: 7px;
-
-        background:
-          transparent;
-
-        color:
-          var(--muted);
-
+        background: transparent;
+        color: var(--ink-soft);
         cursor: pointer;
-
-        font-size: 11px;
-        font-weight: 650;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: 13px;
+        font-weight: 600;
+        transition: color 180ms var(--ease);
       }
-
 
       .plan-back:hover {
-        color:
-          var(--brand);
+        color: var(--brand, #68172f);
       }
 
-
+      /* ---------- Hero ---------- */
       .plan-hero {
         max-width: 780px;
-
-        margin:
-          35px 0 42px;
+        margin: 32px 0 40px;
       }
-
-
-      .plan-eyebrow {
-        width: fit-content;
-
-        display:
-          inline-flex;
-
-        align-items:
-          center;
-
-        gap: 6px;
-
-        padding:
-          7px 10px;
-
-        border:
-          1px solid
-          #ead7db;
-
-        border-radius:
-          999px;
-
-        background:
-          rgba(
-            255,
-            255,
-            255,
-            0.72
-          );
-
-        color:
-          var(--brand);
-
-        font-size: 9px;
-        font-weight: 800;
-
-        letter-spacing:
-          0.11em;
-      }
-
 
       .plan-hero h1 {
-        margin:
-          16px 0 11px;
-
-        font-family:
-          Georgia,
-          "Times New Roman",
-          serif;
-
-        font-size:
-          clamp(
-            46px,
-            5vw,
-            64px
-          );
-
-        font-weight: 500;
-
-        line-height: 1;
-
-        letter-spacing:
-          -0.045em;
-
+        margin-top: 14px;
+        font-size: clamp(38px, 4.4vw, 54px);
+        line-height: 1.05;
+        letter-spacing: -0.03em;
+        font-weight: 700;
         color: #43111f;
       }
 
-
       .plan-hero h1 span {
-        color:
-          #865260;
+        color: #865260;
       }
-
 
       .plan-hero > p {
-        max-width: 650px;
-
-        margin: 0;
-
-        color:
-          var(--muted);
-
-        font-size: 14px;
+        max-width: 620px;
+        margin-top: 14px;
+        font-size: 15px;
         line-height: 1.7;
       }
-
 
       .plan-hero-meta {
         display: flex;
         flex-wrap: wrap;
-
-        gap: 14px;
-
-        margin-top:
-          17px;
+        gap: 16px;
+        margin-top: 20px;
       }
-
 
       .plan-hero-meta span {
-        display:
-          inline-flex;
-
-        align-items:
-          center;
-
-        gap: 5px;
-
-        color:
-          #765d63;
-
-        font-size: 10px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--ink-soft);
+        font-size: 12px;
+        font-weight: 600;
       }
 
+      .plan-hero-meta svg {
+        color: var(--brand, #68172f);
+      }
 
+      /* ---------- Layout ---------- */
       .plan-layout {
         display: grid;
-
-        grid-template-columns:
-          minmax(0, 1fr)
-          325px;
-
-        gap: 27px;
-
-        align-items:
-          start;
+        grid-template-columns: minmax(0, 1fr) 330px;
+        gap: 28px;
+        align-items: start;
       }
-
 
       .plan-main {
         min-width: 0;
-
         display: grid;
-
         gap: 32px;
       }
 
-
+      /* ---------- Intent card ---------- */
       .plan-intent-card {
-        padding: 25px;
-
-        border:
-          1px solid
-          #eadbd8;
-
-        border-radius:
-          18px;
-
-        background:
-          rgba(
-            255,
-            255,
-            255,
-            0.86
-          );
-
-        box-shadow:
-          0 14px 40px
-          rgba(
-            65,
-            32,
-            39,
-            0.045
-          );
+        padding: 26px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius-lg);
+        background: rgba(255, 255, 255, 0.9);
+        box-shadow: 0 14px 40px rgba(65, 32, 39, 0.045);
       }
-
 
       .plan-intent-head {
         display: flex;
-
-        justify-content:
-          space-between;
-
-        align-items:
-          flex-start;
-
+        justify-content: space-between;
+        align-items: flex-start;
         gap: 20px;
       }
 
-
-      .plan-intent-head
-        > div:first-child
-        > span {
-        color:
-          var(--brand);
-
-        font-size: 9px;
-        font-weight: 800;
-
-        letter-spacing:
-          0.11em;
-      }
-
-
       .plan-intent-head h2 {
-        margin:
-          5px 0 0;
-
-        font-family:
-          Georgia,
-          "Times New Roman",
-          serif;
-
-        font-size: 25px;
-        font-weight: 500;
-
-        color:
-          #43111f;
+        margin-top: 5px;
+        font-size: 22px;
+        font-weight: 700;
+        color: #43111f;
       }
 
-
-      .plan-intent-ai {
-        width: 38px;
-        height: 38px;
-
+      .plan-intent-icon {
+        width: 40px;
+        height: 40px;
+        flex-shrink: 0;
         display: grid;
-
-        place-items:
-          center;
-
-        border-radius:
-          11px;
-
-        background:
-          var(--brand-soft);
-
-        color:
-          var(--brand);
+        place-items: center;
+        border-radius: var(--radius-sm);
+        background: var(--brand-soft, #f7e9ec);
+        color: var(--brand, #68172f);
       }
-
 
       .plan-intent-grid {
         display: grid;
-
-        grid-template-columns:
-          repeat(
-            2,
-            minmax(0, 1fr)
-          );
-
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 12px;
-
-        margin-top:
-          20px;
+        margin-top: 20px;
       }
-
 
       .plan-detail {
         display: flex;
-
-        gap: 11px;
-
-        align-items:
-          center;
-
-        padding:
-          13px;
-
-        border:
-          1px solid
-          #eee1de;
-
-        border-radius:
-          12px;
-
-        background:
-          #fffdfb;
+        gap: 12px;
+        align-items: center;
+        padding: 14px;
+        border: 1px solid var(--line-soft);
+        border-radius: var(--radius-sm);
+        background: var(--surface);
       }
-
 
       .plan-detail-icon {
-        width: 32px;
-        height: 32px;
-
+        width: 34px;
+        height: 34px;
         flex-shrink: 0;
-
         display: grid;
-
-        place-items:
-          center;
-
-        border-radius:
-          9px;
-
-        background:
-          #f8eff0;
-
-        color:
-          var(--brand);
+        place-items: center;
+        border-radius: 9px;
+        background: #f8eff0;
+        color: var(--brand, #68172f);
       }
 
-
-      .plan-detail
-        > div:last-child {
+      .plan-detail > div:last-child {
         min-width: 0;
-
         display: grid;
-
         gap: 3px;
       }
 
-
-      .plan-detail span {
-        color:
-          var(--muted);
-
-        font-size: 9px;
+      .plan-detail > div:last-child > span {
+        color: var(--ink-soft);
+        font-size: 11px;
       }
-
 
       .plan-detail strong {
         overflow: hidden;
-
-        text-overflow:
-          ellipsis;
-
-        color:
-          #4f3139;
-
-        font-size: 12px;
-
-        text-transform:
-          capitalize;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: #4f3139;
+        font-size: 13px;
+        text-transform: capitalize;
       }
-
 
       .plan-priority-row {
         display: flex;
         align-items: center;
-
         gap: 12px;
-
-        margin-top:
-          16px;
-
-        padding-top:
-          15px;
-
-        border-top:
-          1px solid
-          #eee1de;
+        margin-top: 18px;
+        padding-top: 16px;
+        border-top: 1px solid var(--line-soft);
       }
 
-
-      .plan-priority-row
-        > strong {
-        color:
-          var(--muted);
-
-        font-size: 10px;
+      .plan-priority-row > strong {
+        color: var(--ink-soft);
+        font-size: 12px;
+        font-weight: 600;
       }
 
-
-      .plan-priority-row
-        > div {
+      .plan-priority-row > div {
         display: flex;
         flex-wrap: wrap;
-
         gap: 6px;
       }
 
-
       .plan-priority-row span {
-        padding:
-          5px 8px;
-
-        border-radius:
-          999px;
-
-        background:
-          #f7e9ec;
-
-        color:
-          var(--brand);
-
-        font-size: 9px;
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: var(--brand-soft, #f7e9ec);
+        color: var(--brand, #68172f);
+        font-size: 11px;
         font-weight: 700;
       }
 
-
+      /* ---------- Section heading ---------- */
       .plan-section-heading {
         display: flex;
-
-        justify-content:
-          space-between;
-
-        align-items:
-          flex-end;
-
+        justify-content: space-between;
+        align-items: flex-end;
         gap: 20px;
       }
 
-
-      .plan-section-heading
-        > div:first-child {
+      .plan-section-heading > div:first-child {
         max-width: 610px;
       }
 
-
-      .plan-section-heading
-        > div:first-child
-        > span {
-        color:
-          var(--brand);
-
-        font-size: 9px;
-        font-weight: 800;
-
-        letter-spacing:
-          0.11em;
-      }
-
-
       .plan-section-heading h2 {
-        margin:
-          6px 0 6px;
-
-        font-family:
-          Georgia,
-          "Times New Roman",
-          serif;
-
-        font-size: 29px;
-
-        font-weight: 500;
-
-        color:
-          #43111f;
+        margin-top: 6px;
+        font-size: 26px;
+        font-weight: 700;
+        color: #43111f;
       }
-
 
       .plan-section-heading p {
-        margin: 0;
-
-        color:
-          var(--muted);
-
-        font-size: 12px;
-
-        line-height: 1.6;
+        margin-top: 6px;
+        font-size: 13px;
+        line-height: 1.65;
       }
 
+      .plan-explanation {
+        max-width: 620px;
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        margin-top: 14px;
+        padding: 12px 14px;
+        border-left: 2px solid var(--gold, #b8873f);
+        border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+        background: rgba(255, 251, 245, 0.8);
+        font-size: 13px;
+        line-height: 1.6;
+        color: var(--ink);
+      }
+
+      .plan-explanation svg {
+        flex: 0 0 auto;
+        margin-top: 2px;
+        color: var(--gold, #b8873f);
+      }
 
       .plan-piece-count {
-        min-width: 88px;
-
-        padding:
-          10px 12px;
-
-        border:
-          1px solid
-          #e7d5d8;
-
-        border-radius:
-          11px;
-
-        background:
-          #fffdfb;
-
+        min-width: 90px;
+        padding: 11px 14px;
+        border: 1px solid #e7d5d8;
+        border-radius: var(--radius-sm);
+        background: var(--surface);
         text-align: center;
       }
 
-
-      .plan-piece-count
-        strong {
+      .plan-piece-count strong {
         display: block;
-
-        font-family:
-          Georgia,
-          "Times New Roman",
-          serif;
-
+        font-family: Georgia, serif;
         font-size: 24px;
-
-        color:
-          var(--brand);
+        color: var(--brand, #68172f);
       }
 
-
-      .plan-piece-count
-        span {
+      .plan-piece-count span {
         display: block;
-
         margin-top: 2px;
-
-        color:
-          var(--muted);
-
-        font-size: 8px;
+        color: var(--ink-soft);
+        font-size: 10px;
       }
 
-
+      /* ---------- Summary sidebar ---------- */
       .plan-summary-wrap {
         position: sticky;
-
         top: 92px;
       }
 
-
       .plan-summary {
-        padding: 23px;
-
-        border:
-          1px solid
-          #e7d7d4;
-
-        border-radius:
-          18px;
-
-        background:
-          rgba(
-            255,
-            255,
-            255,
-            0.92
-          );
-
-        box-shadow:
-          0 18px 50px
-          rgba(
-            66,
-            32,
-            40,
-            0.07
-          );
+        padding: 24px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius-lg);
+        background: rgba(255, 255, 255, 0.95);
+        box-shadow: 0 18px 50px rgba(66, 32, 40, 0.07);
       }
-
 
       .plan-summary-head {
         display: flex;
-
-        justify-content:
-          space-between;
-
-        align-items:
-          center;
-
+        justify-content: space-between;
+        align-items: center;
         gap: 15px;
-
-        color:
-          var(--brand);
+        color: var(--brand, #68172f);
       }
-
-
-      .plan-summary-head span {
-        display: block;
-
-        color:
-          var(--muted);
-
-        font-size: 9px;
-
-        font-weight: 800;
-
-        letter-spacing:
-          0.11em;
-      }
-
 
       .plan-summary-head h2 {
-        margin:
-          4px 0 0;
-
-        font-family:
-          Georgia,
-          "Times New Roman",
-          serif;
-
-        font-size: 21px;
-        font-weight: 500;
-
-        color:
-          #43111f;
+        margin-top: 4px;
+        font-size: 19px;
+        font-weight: 700;
+        color: #43111f;
       }
-
 
       .plan-budget-main {
-        margin-top:
-          21px;
+        margin-top: 22px;
       }
 
-
-      .plan-budget-main
-        > span {
+      .plan-budget-main > span {
         display: block;
-
-        color:
-          var(--muted);
-
-        font-size: 10px;
+        color: var(--ink-soft);
+        font-size: 12px;
       }
-
 
       .plan-budget-main strong {
         display: block;
-
-        margin-top:
-          3px;
-
-        font-family:
-          Georgia,
-          "Times New Roman",
-          serif;
-
-        font-size: 35px;
-
-        font-weight: 500;
-
-        color:
-          #43111f;
+        margin-top: 3px;
+        font-family: Georgia, serif;
+        font-size: 34px;
+        font-weight: 700;
+        color: #43111f;
       }
-
 
       .plan-budget-main small {
         display: block;
-
         margin-top: 3px;
-
-        color:
-          var(--muted);
-
-        font-size: 10px;
+        color: var(--ink-soft);
+        font-size: 12px;
       }
-
 
       .plan-budget-meter {
         width: 100%;
         height: 7px;
-
         overflow: hidden;
-
         margin-top: 16px;
-
-        border-radius:
-          999px;
-
-        background:
-          #efe4e1;
+        border-radius: 999px;
+        background: #efe4e1;
       }
 
-
-      .plan-budget-meter
-        > div {
+      .plan-budget-meter > div {
         height: 100%;
-
-        border-radius:
-          999px;
-
-        background:
-          linear-gradient(
-            90deg,
-            #8b304b,
-            #5b1429
-          );
+        border-radius: 999px;
+        background: linear-gradient(90deg, #8b304b, #5b1429);
+        transition: width 400ms var(--ease);
       }
-
 
       .plan-budget-percent {
         display: flex;
-
-        justify-content:
-          space-between;
-
+        justify-content: space-between;
         gap: 10px;
-
-        margin-top: 7px;
-
-        color:
-          var(--muted);
-
-        font-size: 8px;
+        margin-top: 8px;
+        color: var(--ink-soft);
+        font-size: 11px;
       }
-
 
       .plan-summary-stats {
         display: grid;
-
-        grid-template-columns:
-          repeat(
-            2,
-            minmax(0, 1fr)
-          );
-
-        gap: 9px;
-
-        margin-top:
-          18px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 18px;
       }
 
-
-      .plan-summary-stats
-        > div {
-        padding: 11px;
-
-        border:
-          1px solid
-          #eee2df;
-
-        border-radius:
-          10px;
-
-        background:
-          #fffdfb;
+      .plan-summary-stats > div {
+        padding: 12px;
+        border: 1px solid var(--line-soft);
+        border-radius: var(--radius-sm);
+        background: var(--surface);
       }
-
 
       .plan-summary-stats span {
         display: block;
-
-        color:
-          var(--muted);
-
-        font-size: 8px;
+        color: var(--ink-soft);
+        font-size: 11px;
       }
 
-
-      .plan-summary-stats
-        strong {
+      .plan-summary-stats strong {
         display: block;
-
-        margin-top:
-          4px;
-
-        font-size: 12px;
+        margin-top: 4px;
+        font-size: 14px;
       }
-
 
       .plan-remaining {
-        color:
-          var(--success);
+        color: var(--success, #4b9a63);
       }
-
 
       .plan-budget-status {
         display: flex;
-
-        gap: 9px;
-
-        margin-top: 14px;
-
-        padding: 12px;
-
-        border-radius:
-          11px;
+        gap: 10px;
+        margin-top: 16px;
+        padding: 13px;
+        border-radius: var(--radius-sm);
       }
-
 
       .plan-budget-safe {
-        background:
-          #edf6ef;
-
-        color:
-          #347249;
+        background: #edf6ef;
+        color: #347249;
       }
-
 
       .plan-budget-warning {
-        background:
-          #fff2ee;
-
-        color:
-          #a24b3f;
+        background: #fff2ee;
+        color: #a24b3f;
       }
 
-
-      .plan-budget-status
-        > svg {
+      .plan-budget-status > svg {
         flex-shrink: 0;
-
         margin-top: 1px;
       }
 
-
-      .plan-budget-status
-        strong {
+      .plan-budget-status strong {
         display: block;
-
-        font-size: 10px;
+        font-size: 12px;
       }
-
 
       .plan-budget-status p {
-        margin:
-          3px 0 0;
-
-        color:
-          var(--muted);
-
-        font-size: 8px;
-        line-height: 1.5;
+        margin-top: 3px;
+        color: var(--ink-soft);
+        font-size: 11px;
+        line-height: 1.55;
       }
-
 
       .plan-summary-divider {
         height: 1px;
-
-        margin:
-          18px 0;
-
-        background:
-          #eee2df;
+        margin: 18px 0;
+        background: var(--line-soft);
       }
-
-
-      .plan-summary-label {
-        color:
-          var(--muted);
-
-        font-size: 8px;
-        font-weight: 800;
-
-        letter-spacing:
-          0.1em;
-      }
-
 
       .plan-categories {
         display: flex;
-
         flex-wrap: wrap;
-
         gap: 6px;
-
-        margin-top:
-          9px;
+        margin-top: 10px;
       }
-
 
       .plan-categories span {
-        display:
-          inline-flex;
-
-        align-items:
-          center;
-
-        gap: 4px;
-
-        padding:
-          5px 7px;
-
-        border:
-          1px solid
-          #eadbd8;
-
-        border-radius:
-          999px;
-
-        color:
-          #72555d;
-
-        background:
-          #fffdfb;
-
-        font-size: 8px;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 6px 10px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        color: #72555d;
+        background: var(--surface);
+        font-size: 11px;
       }
-
 
       .plan-review {
         width: 100%;
-
         min-height: 48px;
-
-        margin-top:
-          19px;
-
-        padding:
-          0 16px;
-
+        margin-top: 20px;
+        padding: 0 16px;
         border: 0;
-
-        border-radius:
-          11px;
-
+        border-radius: var(--radius-sm);
         display: flex;
-
-        align-items:
-          center;
-
-        justify-content:
-          center;
-
-        gap: 7px;
-
-        background:
-          linear-gradient(
-            135deg,
-            #701e38,
-            #521326
-          );
-
-        color: white;
-
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        background: linear-gradient(135deg, #701e38, #521326);
+        color: #fff;
         cursor: pointer;
-
-        font-size: 12px;
-        font-weight: 750;
-
-        box-shadow:
-          0 10px 24px
-          rgba(
-            91,
-            20,
-            42,
-            0.16
-          );
-
-        transition:
-          transform
-            150ms ease,
-          box-shadow
-            150ms ease;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: 13px;
+        font-weight: 700;
+        box-shadow: 0 10px 24px rgba(91, 20, 42, 0.16);
+        transition: transform 200ms var(--ease), box-shadow 200ms var(--ease);
       }
-
 
       .plan-review:hover {
-        transform:
-          translateY(-1px);
-
-        box-shadow:
-          0 13px 29px
-          rgba(
-            91,
-            20,
-            42,
-            0.21
-          );
+        transform: translateY(-2px);
+        box-shadow: 0 14px 30px rgba(91, 20, 42, 0.22);
       }
-
 
       .plan-review-note {
-        margin:
-          8px 0 0;
-
-        text-align:
-          center;
-
-        color:
-          var(--muted);
-
-        font-size: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        margin-top: 12px;
+        text-align: center;
+        color: var(--ink-soft);
+        font-size: 11px;
       }
 
-
+      /* ---------- Empty state ---------- */
       .plan-empty {
-        min-height:
-          calc(
-            100vh - 70px
-          );
-
+        min-height: calc(100vh - 70px);
         padding: 30px;
-
         display: grid;
-
-        place-items:
-          center;
-
-        background:
-          #fbf6f3;
+        place-items: center;
+        background: #fbf6f3;
       }
-
 
       .plan-empty-card {
         width: 100%;
-
         max-width: 520px;
-
-        padding:
-          44px 35px;
-
-        border:
-          1px solid
-          #eadad7;
-
-        border-radius:
-          20px;
-
-        background:
-          white;
-
-        text-align:
-          center;
-
-        box-shadow:
-          0 20px 60px
-          rgba(
-            70,
-            34,
-            43,
-            0.07
-          );
+        padding: 46px 36px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius-lg);
+        background: #fff;
+        text-align: center;
+        box-shadow: 0 20px 60px rgba(70, 34, 43, 0.07);
       }
-
 
       .plan-empty-icon {
-        width: 48px;
-        height: 48px;
-
-        margin:
-          0 auto 14px;
-
+        width: 50px;
+        height: 50px;
+        margin: 0 auto 16px;
         display: grid;
-
-        place-items:
-          center;
-
-        border-radius:
-          999px;
-
-        background:
-          var(--brand-soft);
-
-        color:
-          var(--brand);
+        place-items: center;
+        border-radius: 999px;
+        background: var(--brand-soft, #f7e9ec);
+        color: var(--brand, #68172f);
       }
-
-
-      .plan-empty-card
-        > span {
-        color:
-          var(--brand);
-
-        font-size: 9px;
-        font-weight: 800;
-
-        letter-spacing:
-          0.11em;
-      }
-
 
       .plan-empty-card h1 {
-        margin:
-          10px 0 9px;
-
-        font-family:
-          Georgia,
-          "Times New Roman",
-          serif;
-
-        color:
-          #43111f;
+        margin-top: 12px;
+        font-size: clamp(26px, 3vw, 32px);
+        font-weight: 700;
+        line-height: 1.2;
+        color: #43111f;
       }
-
 
       .plan-empty-card p {
-        margin:
-          0 auto;
-
+        margin: 10px auto 0;
         max-width: 390px;
-
-        color:
-          var(--muted);
-
-        font-size: 12px;
-
-        line-height: 1.6;
+        font-size: 13px;
+        line-height: 1.65;
       }
-
 
       .plan-empty-card button {
-        min-height: 45px;
-
-        margin-top:
-          20px;
-
-        padding:
-          0 16px;
-
+        min-height: 46px;
+        margin-top: 22px;
+        padding: 0 20px;
         border: 0;
-
-        border-radius:
-          10px;
-
-        display:
-          inline-flex;
-
-        align-items:
-          center;
-
-        gap: 7px;
-
-        background:
-          var(--brand);
-
-        color: white;
-
+        border-radius: var(--radius-sm);
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: var(--brand, #68172f);
+        color: #fff;
         cursor: pointer;
-
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: 13px;
         font-weight: 700;
+        transition: transform 200ms var(--ease);
       }
 
+      .plan-empty-card button:hover {
+        transform: translateY(-2px);
+      }
 
-      @media (
-        max-width: 900px
-      ) {
+      /* ---------- Responsive ---------- */
+      @media (max-width: 900px) {
         .plan-layout {
-          grid-template-columns:
-            1fr;
+          grid-template-columns: 1fr;
         }
 
         .plan-summary-wrap {
@@ -1708,58 +994,50 @@ function PlanStyles() {
         }
       }
 
-
-      @media (
-        max-width: 650px
-      ) {
+      @media (max-width: 650px) {
         .plan-page {
-          padding:
-            30px 0 85px;
+          padding: 28px 0 72px;
         }
 
         .plan-hero {
-          margin:
-            28px 0 32px;
+          margin: 24px 0 28px;
         }
 
         .plan-hero h1 {
-          font-size: 40px;
+          font-size: clamp(32px, 9vw, 40px);
         }
 
         .plan-intent-grid {
-          grid-template-columns:
-            1fr;
+          grid-template-columns: 1fr;
         }
 
         .plan-section-heading {
-          align-items:
-            flex-start;
-
-          flex-direction:
-            column;
+          align-items: flex-start;
+          flex-direction: column;
         }
 
         .plan-piece-count {
           min-width: 0;
-
           display: flex;
-
-          align-items:
-            baseline;
-
-          gap: 6px;
-
+          align-items: baseline;
+          gap: 8px;
           text-align: left;
         }
 
-        .plan-piece-count
-          strong {
+        .plan-piece-count strong {
           font-size: 20px;
         }
 
         .plan-summary-stats {
-          grid-template-columns:
-            1fr;
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .plan-page *,
+        .plan-empty * {
+          transition-duration: 0.001ms !important;
+          animation-duration: 0.001ms !important;
         }
       }
     `}</style>

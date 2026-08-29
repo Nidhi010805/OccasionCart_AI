@@ -62,6 +62,8 @@ export interface CompleteLookPlan {
    */
   alternatives: Product[];
 
+  cross_sell_suggestions: Product[];
+
   category_budgets:
     CategoryBudget[];
 

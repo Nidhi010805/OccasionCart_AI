@@ -8,9 +8,14 @@ from app.ai.schemas import (
     CompleteLookPlan,
     ShoppingIntent,
 )
+from app.models.audit_event import (
+    AuditActorType,
+    AuditEventType,
+)
 from app.schemas.shopping_session import (
     ShoppingSessionCreate,
 )
+from app.services.audit_service import log_event
 from app.services.cart_service import (
     add_product,
     create_cart,
@@ -130,10 +135,74 @@ def create_session_and_cart_from_plan(
         ),
     )
 
+    # Log that intent was successfully parsed
+    log_event(
+        db,
+        session_id=session.id,
+        event_type=AuditEventType.INTENT_PARSED,
+        actor_type=AuditActorType.AGENT,
+        message=f"Shopping intent understood: {intent.occasion}",
+        metadata={
+            "occasion": intent.occasion,
+            "budget_paise": intent.budget_paise,
+            "event_time": intent.event_time,
+            "priority_categories": [
+                str(cat) for cat in intent.priority_categories
+            ],
+            "style_preferences": intent.style_preferences,
+        },
+        commit=False,
+    )
+
+    # Log that look/plan was created
+    log_event(
+        db,
+        session_id=session.id,
+        event_type=AuditEventType.PLAN_CREATED,
+        actor_type=AuditActorType.AGENT,
+        message=f"Complete look generated with {len(plan.products)} products",
+        metadata={
+            "product_count": len(plan.products),
+            "total_paise": plan.total_paise,
+            "budget_paise": plan.budget_paise,
+            "remaining_paise": plan.remaining_paise,
+            "within_budget": plan.within_budget,
+            "explanation": plan.explanation,
+            "has_cross_sell_suggestions": bool(plan.cross_sell_suggestions),
+            "cross_sell_count": len(plan.cross_sell_suggestions),
+        },
+        commit=False,
+    )
+
     cart = create_cart(
         db,
         session.id,
     )
+
+    if plan.cross_sell_suggestions:
+        log_event(
+            db,
+            session_id=session.id,
+            event_type=AuditEventType.CROSS_SELL_OFFERED,
+            actor_type=AuditActorType.AGENT,
+            message="Optional complementary products were offered.",
+            metadata={
+                "cart_id": str(cart.id),
+                "cart_version": cart.version,
+                "remaining_budget_paise": plan.remaining_paise,
+                "suggestions": [
+                    {
+                        "product_id": str(product.product_id),
+                        "sku": product.sku,
+                        "category": product.category,
+                        "price_paise": product.price_paise,
+                        "reason": product.reason,
+                    }
+                    for product in plan.cross_sell_suggestions
+                ],
+            },
+            commit=True,
+        )
 
     for planned_product in plan.products:
         cart = add_product(

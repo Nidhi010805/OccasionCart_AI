@@ -9,16 +9,9 @@ import {
   useState,
 } from "react";
 
-
-
 import {
   ArrowLeft,
-  CheckCircle2,
-  CreditCard,
   LoaderCircle,
-  RefreshCcw,
-  ShieldAlert,
-  ShoppingBag,
   Sparkles,
 } from "lucide-react";
 
@@ -27,13 +20,12 @@ import {
 } from "@/lib/api/audit";
 
 import type {
-  AuditEvent,
   AuditTrail,
 } from "@/lib/types/audit";
 
 import {
-  AuditTimeline,
-} from "@/components/merchant/audit-timeline";
+  AuditTimelinePremium,
+} from "@/components/merchant/audit-timeline-premium";
 
 export default function SessionAuditPage() {
   const router = useRouter();
@@ -121,14 +113,12 @@ export default function SessionAuditPage() {
           </div>
 
           <h1>
-            Session Audit Trail
+            Agent Commerce Audit Trail
           </h1>
 
           <p>
-            Every meaningful commerce
-            action for this shopping
-            session, in chronological
-            order.
+            Every meaningful agent action, cart mutation, approval and payment
+            event for this shopping session, in chronological order.
           </p>
         </div>
 
@@ -146,15 +136,20 @@ export default function SessionAuditPage() {
           <div className="audit-loading">
             <LoaderCircle
               className="audit-spin"
+              size={24}
             />
 
-            Loading audit trail...
+            <p>
+              Loading audit trail...
+            </p>
           </div>
         )}
 
         {error && (
           <div className="audit-error">
-            {error}
+            <p>
+              {error}
+            </p>
           </div>
         )}
 
@@ -163,169 +158,23 @@ export default function SessionAuditPage() {
             <>
               <div className="audit-count">
                 {data.total} recorded
-                events
+                event
+                {data.total !== 1
+                  ? "s"
+                  : ""}
               </div>
 
-              <AuditTimeline
-  events={data.events}
-/>
+              <div className="audit-timeline-wrapper">
+                <AuditTimelinePremium
+                  events={data.events}
+                />
+              </div>
             </>
           )}
       </div>
 
       <AuditStyles />
     </main>
-  );
-}
-
-function AuditItem({
-  event,
-  last,
-}: {
-  event: AuditEvent;
-  last: boolean;
-}) {
-  return (
-    <article className="audit-item">
-      <div className="audit-marker-wrap">
-        <div className="audit-marker">
-          {eventIcon(
-            event.event_type
-          )}
-        </div>
-
-        {!last && (
-          <div className="audit-line" />
-        )}
-      </div>
-
-      <div className="oc-card audit-event-card">
-        <div className="audit-event-top">
-          <div>
-            <span>
-              {event.event_type.replaceAll(
-                "_",
-                " "
-              )}
-            </span>
-
-            <h3>
-              {event.message ??
-                event.event_type}
-            </h3>
-          </div>
-
-          <time>
-            {new Intl.DateTimeFormat(
-              "en-IN",
-              {
-                dateStyle:
-                  "medium",
-                timeStyle:
-                  "short",
-              }
-            ).format(
-              new Date(
-                event.created_at
-              )
-            )}
-          </time>
-        </div>
-
-        <div className="audit-actor">
-          Actor:{" "}
-          <strong>
-            {event.actor_type}
-          </strong>
-        </div>
-
-        {Object.keys(
-          event.metadata_json ??
-            {}
-        ).length > 0 && (
-          <details className="audit-metadata">
-            <summary>
-              View event metadata
-            </summary>
-
-            <pre>
-              {JSON.stringify(
-                event.metadata_json,
-                null,
-                2
-              )}
-            </pre>
-          </details>
-        )}
-      </div>
-    </article>
-  );
-}
-
-function eventIcon(
-  type: string
-) {
-  if (
-    type.includes(
-      "PAYMENT"
-    ) ||
-    type.includes(
-      "RAZORPAY"
-    )
-  ) {
-    return (
-      <CreditCard
-        size={16}
-      />
-    );
-  }
-
-  if (
-    type.includes(
-      "APPROVAL"
-    )
-  ) {
-    return (
-      <CheckCircle2
-        size={16}
-      />
-    );
-  }
-
-  if (
-    type.includes(
-      "RECOVERY"
-    ) ||
-    type.includes(
-      "BLOCKED"
-    )
-  ) {
-    return (
-      <ShieldAlert
-        size={16}
-      />
-    );
-  }
-
-  if (
-    type.includes(
-      "CART"
-    ) ||
-    type.includes(
-      "PRODUCT"
-    )
-  ) {
-    return (
-      <ShoppingBag
-        size={16}
-      />
-    );
-  }
-
-  return (
-    <RefreshCcw
-      size={16}
-    />
   );
 }
 
@@ -338,7 +187,7 @@ function AuditStyles() {
       }
 
       .audit-container {
-        max-width: 900px;
+        max-width: 1000px;
       }
 
       .audit-back {
@@ -350,6 +199,13 @@ function AuditStyles() {
         display: inline-flex;
         gap: 7px;
         align-items: center;
+        font-size: 14px;
+        font-weight: 500;
+        transition: color 0.2s;
+      }
+
+      .audit-back:hover {
+        color: var(--foreground);
       }
 
       .audit-heading {
@@ -359,25 +215,28 @@ function AuditStyles() {
 
       .audit-heading h1 {
         font-size: clamp(
-          42px,
+          36px,
           5vw,
-          58px
+          52px
         );
         letter-spacing: -0.035em;
         margin: 14px 0 10px;
+        font-weight: 400;
+        line-height: 1.1;
       }
 
       .audit-heading p {
         color: var(--muted);
         line-height: 1.7;
+        font-size: 14px;
+        max-width: 600px;
       }
 
       .audit-session-id {
         margin-top: 25px;
         padding: 16px 20px;
         display: flex;
-        justify-content:
-          space-between;
+        justify-content: space-between;
         gap: 18px;
         align-items: center;
       }
@@ -391,167 +250,76 @@ function AuditStyles() {
 
       .audit-session-id code {
         overflow: hidden;
-        text-overflow:
-          ellipsis;
+        text-overflow: ellipsis;
+        font-size: 12px;
+        font-family: "Courier New",
+          monospace;
       }
 
       .audit-count {
-        margin: 28px 0 14px;
+        margin: 28px 0 24px;
         color: var(--muted);
         font-size: 13px;
+        font-weight: 500;
       }
 
-      .audit-timeline {
+      .audit-timeline-wrapper {
         display: grid;
-      }
-
-      .audit-item {
-        display: grid;
-        grid-template-columns:
-          42px
-          minmax(0, 1fr);
-        gap: 13px;
-      }
-
-      .audit-marker-wrap {
-        display: grid;
-        justify-items: center;
-        grid-template-rows:
-          38px
-          1fr;
-      }
-
-      .audit-marker {
-        width: 38px;
-        height: 38px;
-        border-radius: 999px;
-        display: grid;
-        place-items: center;
-        background:
-          var(--brand);
-        color: white;
-      }
-
-      .audit-line {
-        width: 1px;
-        height: 100%;
-        background:
-          var(--border);
-      }
-
-      .audit-event-card {
-        padding: 18px;
-        margin-bottom: 15px;
-      }
-
-      .audit-event-top {
-        display: flex;
-        justify-content:
-          space-between;
-        gap: 20px;
-      }
-
-      .audit-event-top span {
-        color: var(--brand);
-        font-size: 10px;
-        letter-spacing: 0.09em;
-        font-weight: 800;
-      }
-
-      .audit-event-top h3 {
-        margin: 4px 0 0;
-        font-size: 20px;
-      }
-
-      .audit-event-top time {
-        color: var(--muted);
-        font-size: 11px;
-        flex-shrink: 0;
-      }
-
-      .audit-actor {
-        color: var(--muted);
-        font-size: 12px;
-        margin-top: 9px;
-      }
-
-      .audit-metadata {
-        margin-top: 14px;
-        border-top:
-          1px solid
-          var(--border);
-        padding-top: 12px;
-      }
-
-      .audit-metadata summary {
-        cursor: pointer;
-        color: var(--brand);
-        font-size: 12px;
-        font-weight: 700;
-      }
-
-      .audit-metadata pre {
-        white-space:
-          pre-wrap;
-        word-break:
-          break-word;
-        background: #f7f1ed;
-        border-radius: 10px;
-        padding: 13px;
-        overflow: auto;
-        font-size: 11px;
+        gap: 0;
       }
 
       .audit-loading,
       .audit-error {
-        padding: 35px;
+        padding: 40px 20px;
         margin-top: 25px;
         text-align: center;
       }
 
+      .audit-loading {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+
+        color: var(--muted);
+      }
+
+      .audit-error {
+        background: rgba(154, 38, 60, 0.05);
+        border: 1px solid
+          rgba(154, 38, 60, 0.15);
+        border-radius: var(--radius-md);
+
+        color: var(--danger);
+      }
+
+      .audit-error p {
+        margin: 0;
+      }
+
       .audit-spin {
-        animation:
-          audit-spin
-          0.9s linear infinite;
+        animation: audit-spin 0.9s
+          linear infinite;
       }
 
       @keyframes audit-spin {
         to {
-          transform:
-            rotate(360deg);
+          transform: rotate(360deg);
         }
       }
 
-      @media (
-        max-width: 600px
-      ) {
-        .audit-item {
-          grid-template-columns:
-            32px
-            minmax(0, 1fr);
-          gap: 9px;
-        }
-
-        .audit-marker {
-          width: 32px;
-          height: 32px;
-        }
-
-        .audit-event-top {
-          flex-direction:
-            column;
-          gap: 7px;
+      @media (max-width: 600px) {
+        .audit-heading h1 {
+          font-size: 32px;
         }
 
         .audit-session-id {
-          align-items:
-            flex-start;
-          flex-direction:
-            column;
+          align-items: flex-start;
+          flex-direction: column;
         }
 
-        .audit-heading h1 {
-          font-size: 40px;
+        .audit-count {
+          margin-top: 20px;
         }
       }
     `}</style>

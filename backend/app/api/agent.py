@@ -25,6 +25,7 @@ from app.ai.refinement_service import (
     RefinementError,
     refine_cart_from_message,
 )
+from app.services.cart_service import get_cart_by_session
 from app.ai.schemas import (
     AgentBuildCartRequest,
     AgentBuildCartResponse,
@@ -201,6 +202,16 @@ def refine_agent_cart(
     payload: AgentRefineRequest,
     db: Session = Depends(get_db),
 ) -> AgentRefineResponse:
+    existing_cart = get_cart_by_session(
+        db,
+        payload.session_id,
+    )
+    old_cart_version = (
+        existing_cart.version
+        if existing_cart is not None
+        else None
+    )
+
     try:
         refinement, cart = (
             refine_cart_from_message(
@@ -244,6 +255,10 @@ def refine_agent_cart(
         db,
         cart,
     )
+    cart_changed = (
+        old_cart_version is not None
+        and cart.version != old_cart_version
+    )
 
     action_text = {
         "UPGRADE_CATEGORY": (
@@ -269,10 +284,7 @@ def refine_agent_cart(
     return AgentRefineResponse(
         refinement=refinement,
         cart=cart_schema,
-        approval_required=(
-            refinement.action
-            != "NO_CHANGE"
-        ),
+        approval_required=cart_changed,
         message=action_text[
             refinement.action
         ],

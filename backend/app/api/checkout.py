@@ -62,24 +62,8 @@ def validate_checkout(
         ],
     }
 
-    if not result.valid:
-        first = result.violations[0]
-
-        status_code = status.HTTP_409_CONFLICT
-
-        if first.code.value == "CART_NOT_FOUND":
-            status_code = status.HTTP_404_NOT_FOUND
-
-        raise HTTPException(
-            status_code=status_code,
-            detail={
-                "code": first.code.value,
-                "message": first.message,
-                "details": first.details,
-                "all_violations": payload["violations"],
-            },
-        )
-
+    # Approval and all other checkout checks are evaluated server-side by
+    # validate_pre_checkout. Invalid carts are normal validation outcomes.
     return CheckoutValidationRead(
         **payload,
     )

@@ -6,7 +6,6 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.schemas.approval import ApprovalRead
 from app.services.approval_service import (
-    ApprovalNotFoundError,
     CartNotFoundForApprovalError,
     EmptyCartApprovalError,
     SessionNotFoundForApprovalError,
@@ -32,11 +31,17 @@ def approve_current_cart(
     cart_id: UUID,
     db: Session = Depends(get_db),
 ) -> ApprovalRead:
+    """Approve the latest server-side cart state for this cart id.
+
+    The endpoint intentionally accepts no cart version from the client. The
+    approval service loads the current cart and records its exact version.
+    """
     try:
-        return approve_cart(
+        approval = approve_cart(
             db=db,
             cart_id=cart_id,
         )
+        return approval
 
     except CartNotFoundForApprovalError:
         raise HTTPException(

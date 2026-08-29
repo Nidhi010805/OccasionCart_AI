@@ -3,6 +3,7 @@ import uuid
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.ai.look_planner import build_recommendation_reason
 from app.ai.schemas import ShoppingIntent
 from app.models.product import (
     Product,
@@ -125,6 +126,111 @@ def test_plan_uses_real_catalog_products(
         body["plan"]["within_budget"]
         is True
     )
+
+    assert all(
+        item["reason"].strip()
+        for item in body["plan"]["products"]
+    )
+
+
+def test_recommendation_reason_reflects_priority_and_allocation(
+    db_session: Session,
+) -> None:
+    product = _make_product(
+        db_session,
+        category=ProductCategory.JEWELLERY,
+        price_paise=325000,
+        style_tags=["royal"],
+    )
+
+    intent = ShoppingIntent(
+        occasion="wedding",
+        budget_paise=1000000,
+        priority_categories=["JEWELLERY"],
+    )
+
+    reason = build_recommendation_reason(
+        product=product,
+        category="JEWELLERY",
+        intent=intent,
+        category_budget_paise=350000,
+    )
+
+    assert "prioritized jewellery" in reason.lower()
+    assert "₹3,500" in reason
+    assert "ai selected" not in reason.lower()
+
+
+def test_recommendation_reason_reflects_economical_preference(
+    db_session: Session,
+) -> None:
+    product = _make_product(
+        db_session,
+        category=ProductCategory.FOOTWEAR,
+        price_paise=149900,
+        style_tags=[],
+    )
+
+    intent = ShoppingIntent(
+        occasion="wedding",
+        budget_paise=1000000,
+        low_priority_categories=["FOOTWEAR"],
+    )
+
+    reason = build_recommendation_reason(
+        product=product,
+        category="FOOTWEAR",
+        intent=intent,
+        category_budget_paise=200000,
+    )
+
+    assert "economical" in reason.lower()
+    assert "₹1,499" in reason
+    assert "₹2,000" in reason
+
+
+def test_recommendation_reason_handles_missing_optional_intent_fields(
+    db_session: Session,
+) -> None:
+    product = _make_product(
+        db_session,
+        category=ProductCategory.CLUTCH,
+        price_paise=80000,
+        style_tags=[],
+    )
+
+    reason = build_recommendation_reason(
+        product=product,
+        category="CLUTCH",
+        intent=ShoppingIntent(),
+        category_budget_paise=150000,
+    )
+
+    assert reason
+    assert "clutch" in reason.lower()
+
+
+def test_alternative_reason_explains_lower_cost_tradeoff(
+    db_session: Session,
+) -> None:
+    product = _make_product(
+        db_session,
+        category=ProductCategory.FOOTWEAR,
+        price_paise=120000,
+        style_tags=[],
+    )
+
+    reason = build_recommendation_reason(
+        product=product,
+        category="FOOTWEAR",
+        intent=ShoppingIntent(budget_paise=1000000),
+        category_budget_paise=200000,
+        alternative=True,
+        selected_price_paise=150000,
+    )
+
+    assert "lower-cost" in reason.lower()
+    assert "alternative" in reason.lower()
 
 
 def test_planner_requires_budget(

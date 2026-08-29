@@ -40,6 +40,8 @@ class Approval(Base):
         index=True,
     )
 
+    # The exact cart version explicitly approved by the customer. An approval
+    # is valid only while this value matches Cart.version.
     cart_version: Mapped[int] = mapped_column(
         Integer,
         nullable=False,

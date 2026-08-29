@@ -6,6 +6,10 @@ import {
   ProductCard,
 } from "@/components/products/product-card";
 
+import {
+  CrossSellSection,
+} from "@/components/products/cross-sell-section";
+
 import type {
   CompleteLookPlan,
 } from "@/lib/types/agent";
@@ -14,12 +18,21 @@ import type {
   Product,
 } from "@/lib/types/product";
 
+import {
+  useShoppingStore,
+} from "@/store/shopping-store";
+
 
 export function CompleteLook({
   plan,
 }: {
   plan: CompleteLookPlan;
 }) {
+  const {
+    cart,
+    setCart,
+  } = useShoppingStore();
+
   const selectedByCategory =
     groupByCategory(
       plan.products
@@ -83,6 +96,14 @@ export function CompleteLook({
           )}
         </div>
       </section>
+
+      {cart && plan.cross_sell_suggestions?.length > 0 && (
+        <CrossSellSection
+          suggestions={plan.cross_sell_suggestions}
+          cart={cart}
+          onCartUpdated={setCart}
+        />
+      )}
 
       {plan.alternatives.length >
         0 && (

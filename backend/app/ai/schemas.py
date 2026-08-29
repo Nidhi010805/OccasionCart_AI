@@ -9,7 +9,6 @@ from pydantic import (
     field_validator,
 )
 
-
 EventTime = Literal[
     "morning",
     "afternoon",
@@ -199,6 +198,14 @@ class CompleteLookPlan(BaseModel):
             "the shopper may consider. These are "
             "suggestions only and are not included "
             "in the active cart."
+        ),
+    )
+
+    cross_sell_suggestions: list[PlannedProduct] = Field(
+        default_factory=list,
+        description=(
+            "Optional complementary catalog products that fit the "
+            "remaining budget and require explicit customer consent."
         ),
     )
 

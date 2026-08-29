@@ -111,14 +111,26 @@ def recalculate_cart(
     db: Session,
     cart: Cart,
     increment_version: bool = True,
+    commit: bool = True,
 ) -> Cart:
     cart.total_paise = calculate_cart_total(cart)
 
     if increment_version:
         cart.version += 1
+        # A new cart version is a materially different cart and needs fresh
+        # customer approval before it can proceed to checkout.
+        invalidate_active_approval(
+            db,
+            cart.id,
+            commit=False,
+        )
 
     db.add(cart)
-    db.commit()
+
+    if commit:
+        db.commit()
+    else:
+        db.flush()
 
     return get_cart_by_id(db, cart.id)  # type: ignore[return-value]
 
@@ -245,12 +257,6 @@ def add_product(
         )
 
     enforce_policy(policy_result)
-    invalidate_active_approval(
-      db,
-      cart.id,
-      commit=False,
-    )
-    
 
     item = CartItem(
         cart_id=cart.id,
@@ -318,42 +324,31 @@ def remove_product(
     if item is None:
         raise CartItemNotFoundError
 
-    invalidate_active_approval(
-        db,
-        cart.id,
-        commit=False,
-    )
-
-    line_total = (
-        item.unit_price_paise
-        * item.quantity
-    )
-
     removed_quantity = item.quantity
     removed_price = item.unit_price_paise
 
-    cart.total_paise = max(
-        0,
-        cart.total_paise - line_total,
-    )
-
-    cart.version += 1
-
     cart.items.remove(item)
+
+    updated_cart = recalculate_cart(
+        db=db,
+        cart=cart,
+        increment_version=True,
+        commit=False,
+    )
 
     log_event(
         db,
-        session_id=cart.session_id,
+        session_id=updated_cart.session_id,
         event_type=AuditEventType.PRODUCT_REMOVED,
         actor_type=AuditActorType.USER,
         message="Product removed from cart.",
         metadata={
-            "cart_id": str(cart.id),
+            "cart_id": str(updated_cart.id),
             "product_id": str(product_id),
             "quantity": removed_quantity,
             "unit_price_paise": removed_price,
-            "cart_total_paise": cart.total_paise,
-            "cart_version": cart.version,
+            "cart_total_paise": updated_cart.total_paise,
+            "cart_version": updated_cart.version,
         },
         commit=False,
     )
@@ -362,7 +357,7 @@ def remove_product(
 
     return get_cart_by_id(
         db,
-        cart.id,
+        updated_cart.id,
     )
 def replace_product(
     db: Session,
@@ -441,11 +436,6 @@ def replace_product(
     )
 
     enforce_policy(policy_result)
-    invalidate_active_approval(
-      db,
-      cart.id,
-      commit=False,
-    )
 
     old_item.product_id = new_product.id
     old_item.quantity = quantity

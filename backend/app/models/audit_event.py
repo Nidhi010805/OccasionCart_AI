@@ -4,8 +4,10 @@ from datetime import datetime, timezone
 from enum import Enum
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, Enum as SAEnum, ForeignKey, String
-from sqlalchemy.dialects.postgresql import JSONB, UUID as PGUUID
+from sqlalchemy import DateTime, ForeignKey, String
+from sqlalchemy import Enum as SAEnum
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -22,6 +24,9 @@ class AuditActorType(str, Enum):
 class AuditEventType(str, Enum):
     SESSION_CREATED = "SESSION_CREATED"
     SESSION_UPDATED = "SESSION_UPDATED"
+
+    INTENT_PARSED = "INTENT_PARSED"
+    PLAN_CREATED = "PLAN_CREATED"
 
     CART_CREATED = "CART_CREATED"
 
@@ -46,6 +51,8 @@ class AuditEventType(str, Enum):
     RECOVERY_REQUIRED = "RECOVERY_REQUIRED"
     RECOVERY_CANDIDATES_GENERATED = "RECOVERY_CANDIDATES_GENERATED"
     RECOVERY_REPLACEMENT_APPLIED = "RECOVERY_REPLACEMENT_APPLIED"
+    CROSS_SELL_OFFERED = "CROSS_SELL_OFFERED"
+    CROSS_SELL_ACCEPTED = "CROSS_SELL_ACCEPTED"
 
 
 class AuditEvent(Base):

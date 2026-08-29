@@ -75,6 +75,34 @@ def get_active_approval(
     return db.scalar(statement)
 
 
+def is_cart_currently_approved(
+    db: Session,
+    cart_id: UUID,
+) -> bool:
+    """Return whether the current cart version has an active approval.
+
+    An approval is tied to the exact cart version that the customer reviewed.
+    A still-active approval for an older version is intentionally not valid.
+    """
+    cart = get_cart(
+        db,
+        cart_id,
+    )
+
+    if cart is None:
+        return False
+
+    approval = get_active_approval(
+        db,
+        cart_id,
+    )
+
+    return (
+        approval is not None
+        and approval.cart_version == cart.version
+    )
+
+
 def get_latest_approval(
     db: Session,
     cart_id: UUID,

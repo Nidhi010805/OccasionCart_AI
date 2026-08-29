@@ -1,5 +1,6 @@
 import {
   CheckCircle2,
+  Sparkles,
 } from "lucide-react";
 
 import {
@@ -90,9 +91,18 @@ export function ProductCard({
         </div>
 
         {product.reason && (
-          <p>
-            {product.reason}
-          </p>
+          <div className="product-card-reason">
+            <div className="product-card-reason-label">
+              <Sparkles size={11} />
+              {selected
+                ? "Why this works"
+                : "Why consider this"}
+            </div>
+
+            <p>
+              {product.reason}
+            </p>
+          </div>
         )}
 
         <div className="product-card-bottom">
@@ -266,9 +276,41 @@ export function ProductCard({
             capitalize;
         }
 
-        .product-card p {
+        .product-card-reason {
           margin:
             10px 0 0;
+
+          padding-top: 9px;
+
+          border-top:
+            1px solid
+            var(--border);
+        }
+
+        .product-card-reason-label {
+          display: flex;
+
+          align-items: center;
+
+          gap: 5px;
+
+          color:
+            var(--brand);
+
+          font-size: 9px;
+
+          font-weight: 800;
+
+          letter-spacing:
+            0.1em;
+
+          text-transform:
+            uppercase;
+        }
+
+        .product-card-reason p {
+          margin:
+            4px 0 0;
 
           color:
             var(--muted);
@@ -340,7 +382,7 @@ export function ProductCard({
             font-size: 17px;
           }
 
-          .product-card p {
+          .product-card-reason {
             grid-column:
               1 / -1;
           }

@@ -11,6 +11,7 @@ from app.models.cart import CartStatus
 class CartItemAdd(BaseModel):
     product_id: UUID
     quantity: int = Field(default=1, ge=1, le=20)
+    source: str | None = None
 
 
 class CartItemReplace(BaseModel):
