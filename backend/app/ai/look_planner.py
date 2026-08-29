@@ -13,17 +13,28 @@ from app.ai.schemas import (
     ShoppingIntent,
 )
 
+
+# ---------------------------------------------------------------------------
+# Planning configuration
+# ---------------------------------------------------------------------------
+
+RECOMMENDATIONS_PER_CATEGORY = 8
+
 DEFAULT_CATEGORY_SHARES = {
-    "JEWELLERY": 0.40,
-    "FOOTWEAR": 0.20,
-    "CLUTCH": 0.15,
-    "MAKEUP": 0.15,
-    "ACCESSORY": 0.10,
+    "OUTFIT": 0.45,
+    "JEWELLERY": 0.20,
+    "FOOTWEAR": 0.15,
+    "MAKEUP": 0.08,
+    "CLUTCH": 0.07,
+    "ACCESSORY": 0.05,
 }
 
-ALTERNATIVES_PER_CATEGORY = 3
-
-
+PAIRING_CATEGORIES = (
+    "JEWELLERY",
+    "FOOTWEAR",
+    "MAKEUP",
+    "CLUTCH",
+)
 
 CROSS_SELL_CATEGORIES = (
     "JEWELLERY",
@@ -32,6 +43,271 @@ CROSS_SELL_CATEGORIES = (
     "ACCESSORY",
     "MAKEUP",
 )
+
+PRODUCT_TYPE_CATEGORY_MAP = {
+    # Outfit
+    "saree": "OUTFIT",
+    "sari": "OUTFIT",
+    "sarees": "OUTFIT",
+    "saris": "OUTFIT",
+    "lehenga": "OUTFIT",
+    "lehengas": "OUTFIT",
+    "gown": "OUTFIT",
+    "gowns": "OUTFIT",
+    "dress": "OUTFIT",
+    "dresses": "OUTFIT",
+    "anarkali": "OUTFIT",
+    "kurta": "OUTFIT",
+    "kurti": "OUTFIT",
+    "sharara": "OUTFIT",
+    "coord": "OUTFIT",
+    "co-ord": "OUTFIT",
+
+    # Jewellery
+    "earring": "JEWELLERY",
+    "earrings": "JEWELLERY",
+    "jhumka": "JEWELLERY",
+    "jhumkas": "JEWELLERY",
+    "necklace": "JEWELLERY",
+    "choker": "JEWELLERY",
+    "bangle": "JEWELLERY",
+    "bangles": "JEWELLERY",
+    "bracelet": "JEWELLERY",
+    "ring": "JEWELLERY",
+    "pendant": "JEWELLERY",
+    "tikka": "JEWELLERY",
+    "stud": "JEWELLERY",
+    "studs": "JEWELLERY",
+
+    # Footwear
+    "heel": "FOOTWEAR",
+    "heels": "FOOTWEAR",
+    "sandal": "FOOTWEAR",
+    "sandals": "FOOTWEAR",
+    "flat": "FOOTWEAR",
+    "flats": "FOOTWEAR",
+    "pump": "FOOTWEAR",
+    "pumps": "FOOTWEAR",
+    "jutti": "FOOTWEAR",
+    "juttis": "FOOTWEAR",
+    "mojari": "FOOTWEAR",
+    "wedge": "FOOTWEAR",
+    "wedges": "FOOTWEAR",
+
+    # Makeup
+    "lipstick": "MAKEUP",
+    "blush": "MAKEUP",
+    "foundation": "MAKEUP",
+    "kajal": "MAKEUP",
+    "eyeliner": "MAKEUP",
+    "eyeshadow": "MAKEUP",
+    "highlighter": "MAKEUP",
+    "compact": "MAKEUP",
+    "mascara": "MAKEUP",
+
+    # Clutch
+    "clutch": "CLUTCH",
+    "potli": "CLUTCH",
+    "bag": "CLUTCH",
+
+    # Accessory
+    "belt": "ACCESSORY",
+    "scarf": "ACCESSORY",
+    "stole": "ACCESSORY",
+    "watch": "ACCESSORY",
+    "brooch": "ACCESSORY",
+}
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def _category_value(category) -> str:
+    if hasattr(category, "value"):
+        return str(category.value)
+
+    return str(category)
+
+
+def _normalize_product_type(
+    value: str,
+) -> str:
+    normalized = (
+        value.strip()
+        .lower()
+        .replace("_", " ")
+        .replace("-", " ")
+    )
+
+    normalized = " ".join(
+        normalized.split()
+    )
+
+    aliases = {
+        "sari": "saree",
+        "saris": "saree",
+        "sarees": "saree",
+
+        "lehengas": "lehenga",
+        "gowns": "gown",
+        "dresses": "dress",
+
+        "heel": "heels",
+
+        "earring": "earrings",
+
+        "jhumka": "jhumkas",
+
+        "sandal": "sandals",
+
+        "flat": "flats",
+
+        "pump": "pumps",
+
+        "jutti": "juttis",
+
+        "wedge": "wedges",
+
+        "co ord": "coord",
+        "co ords": "coord",
+        "coords": "coord",
+    }
+
+    return aliases.get(
+        normalized,
+        normalized,
+    )
+
+
+def _category_for_product_type(
+    product_type: str,
+) -> str | None:
+    normalized = _normalize_product_type(
+        product_type
+    )
+
+    return PRODUCT_TYPE_CATEGORY_MAP.get(
+        normalized
+    )
+
+
+def _product_types_by_category(
+    intent: ShoppingIntent,
+) -> dict[str, list[str]]:
+    output: dict[str, list[str]] = {}
+
+    for product_type in (
+        intent.requested_product_types
+    ):
+        normalized = _normalize_product_type(
+            product_type
+        )
+
+        category = _category_for_product_type(
+            normalized
+        )
+
+        if category is None:
+            continue
+
+        output.setdefault(
+            category,
+            [],
+        )
+
+        if normalized not in output[category]:
+            output[category].append(
+                normalized
+            )
+
+    return output
+
+
+def _format_inr(
+    paise: int,
+) -> str:
+    return f"₹{paise // 100:,}"
+
+
+# ---------------------------------------------------------------------------
+# Categories
+# ---------------------------------------------------------------------------
+
+def _planning_categories(
+    intent: ShoppingIntent,
+) -> list[str]:
+    """Build the categories shown in the recommendation experience.
+
+    If the shopper wants to buy an outfit, we also prepare bounded pairing
+    categories so the experience becomes:
+
+        choose outfit -> choose jewellery -> footwear -> makeup -> clutch
+
+    These are recommendation groups only. Nothing is added automatically.
+    """
+
+    categories: list[str] = []
+
+    for category in (
+        intent.requested_categories
+    ):
+        value = _category_value(
+            category
+        )
+
+        if value not in categories:
+            categories.append(
+                value
+            )
+
+    product_types = (
+        _product_types_by_category(
+            intent
+        )
+    )
+
+    for category in product_types:
+        if category not in categories:
+            categories.append(
+                category
+            )
+
+    # If the user is shopping for an outfit, build the overall-look
+    # recommendation experience too.
+    if "OUTFIT" in categories:
+        for category in PAIRING_CATEGORIES:
+            if category not in categories:
+                categories.append(
+                    category
+                )
+
+    # If the user already owns an outfit, don't recommend another outfit
+    # unless they explicitly requested one.
+    if (
+        intent.existing_outfit_type
+        and "OUTFIT" not in categories
+    ):
+        for category in PAIRING_CATEGORIES:
+            if category not in categories:
+                categories.append(
+                    category
+                )
+
+    if not categories:
+        categories = [
+            "JEWELLERY",
+            "FOOTWEAR",
+            "CLUTCH",
+        ]
+
+    return categories
+
+
+# ---------------------------------------------------------------------------
+# Budget allocation
+# ---------------------------------------------------------------------------
+
 def allocate_category_budgets(
     intent: ShoppingIntent,
 ) -> dict[str, int]:
@@ -42,19 +318,9 @@ def allocate_category_budgets(
             "Budget is required for look planning."
         )
 
-    categories = (
-        intent.requested_categories
-        or [
-            "JEWELLERY",
-            "FOOTWEAR",
-            "CLUTCH",
-        ]
+    categories = _planning_categories(
+        intent
     )
-
-    categories = [
-        str(category)
-        for category in categories
-    ]
 
     weights: dict[str, float] = {}
 
@@ -62,20 +328,29 @@ def allocate_category_budgets(
         weights[category] = (
             DEFAULT_CATEGORY_SHARES.get(
                 category,
-                0.20,
+                0.10,
             )
         )
 
-    for category in intent.priority_categories:
-        category = str(category)
+    priority_categories = {
+        _category_value(category)
+        for category in (
+            intent.priority_categories
+        )
+    }
 
-        if category in weights:
+    low_priority_categories = {
+        _category_value(category)
+        for category in (
+            intent.low_priority_categories
+        )
+    }
+
+    for category in categories:
+        if category in priority_categories:
             weights[category] *= 1.50
 
-    for category in intent.low_priority_categories:
-        category = str(category)
-
-        if category in weights:
+        if category in low_priority_categories:
             weights[category] *= 0.60
 
     total_weight = sum(
@@ -87,10 +362,23 @@ def allocate_category_budgets(
             budget // len(categories)
         )
 
-        return {
+        allocations = {
             category: equal_share
             for category in categories
         }
+
+        # Put integer remainder in the first category.
+        remainder = (
+            budget
+            - sum(allocations.values())
+        )
+
+        if categories:
+            allocations[
+                categories[0]
+            ] += remainder
+
+        return allocations
 
     allocations: dict[str, int] = {}
 
@@ -112,9 +400,13 @@ def allocate_category_budgets(
                 )
             )
 
-        allocations[category] = max(
+        allocation = max(
             allocation,
             0,
+        )
+
+        allocations[category] = (
+            allocation
         )
 
         running_total += allocation
@@ -122,48 +414,209 @@ def allocate_category_budgets(
     return allocations
 
 
+# ---------------------------------------------------------------------------
+# Ranking
+# ---------------------------------------------------------------------------
+
+def _product_matches_type(
+    product,
+    product_type: str,
+) -> bool:
+    normalized = _normalize_product_type(
+        product_type
+    )
+
+    text_parts = [
+        product.name or "",
+        product.description or "",
+        product.material or "",
+    ]
+
+    text_parts.extend(
+        str(tag)
+        for tag in (
+            product.style_tags
+            or []
+        )
+    )
+
+    searchable = (
+        " ".join(text_parts)
+        .lower()
+        .replace("_", " ")
+        .replace("-", " ")
+    )
+
+    aliases = {
+        "saree": {
+            "saree",
+            "sari",
+        },
+        "lehenga": {
+            "lehenga",
+        },
+        "gown": {
+            "gown",
+        },
+        "dress": {
+            "dress",
+            "maxi",
+        },
+        "heels": {
+            "heel",
+            "heels",
+        },
+        "earrings": {
+            "earring",
+            "earrings",
+            "stud",
+            "studs",
+            "jhumka",
+            "jhumkas",
+        },
+        "jhumkas": {
+            "jhumka",
+            "jhumkas",
+        },
+        "necklace": {
+            "necklace",
+        },
+        "sandals": {
+            "sandal",
+            "sandals",
+        },
+        "flats": {
+            "flat",
+            "flats",
+        },
+        "juttis": {
+            "jutti",
+            "juttis",
+            "mojari",
+        },
+        "lipstick": {
+            "lipstick",
+        },
+        "clutch": {
+            "clutch",
+            "potli",
+        },
+    }
+
+    terms = aliases.get(
+        normalized,
+        {
+            normalized,
+        },
+    )
+
+    return any(
+        term in searchable
+        for term in terms
+    )
+
+
 def _product_score(
     product,
     *,
-    preferred_styles: list[str],
-) -> tuple[int, int]:
-    preferred = {
-        style.strip().lower()
-        for style in preferred_styles
-        if style.strip()
-    }
+    intent: ShoppingIntent,
+    requested_product_types: list[str],
+) -> tuple[int, int, int, str]:
+    score = 0
 
     product_styles = {
         str(style).strip().lower()
         for style in (
-            product.style_tags or []
+            product.style_tags
+            or []
         )
     }
 
-    style_score = len(
-        product_styles & preferred
+    product_occasions = {
+        str(occasion).strip().lower()
+        for occasion in (
+            product.occasion_tags
+            or []
+        )
+    }
+
+    preferred_styles = {
+        style.strip().lower()
+        for style in (
+            intent.style_preferences
+        )
+        if style.strip()
+    }
+
+    if requested_product_types:
+        if any(
+            _product_matches_type(
+                product,
+                product_type,
+            )
+            for product_type
+            in requested_product_types
+        ):
+            score += 100
+
+    style_overlap = (
+        product_styles
+        & preferred_styles
     )
 
+    score += (
+        len(style_overlap) * 15
+    )
+
+    if (
+        intent.occasion
+        and intent.occasion.lower()
+        in product_occasions
+    ):
+        score += 25
+
+    # If the shopper already owns an outfit, matching color is a useful
+    # deterministic signal for pairing recommendations.
+    if (
+        intent.existing_outfit_color
+        and product.primary_color
+        and (
+            intent.existing_outfit_color.lower()
+            == product.primary_color.lower()
+        )
+    ):
+        score += 12
+
     return (
-        style_score,
+        score,
+        1 if product.stock_quantity > 0 else 0,
         -product.price_paise,
+        product.name.lower(),
     )
 
 
 def _rank_candidates(
     products,
     *,
-    preferred_styles: list[str],
+    intent: ShoppingIntent,
+    requested_product_types: list[str],
 ):
     return sorted(
         products,
         key=lambda product: _product_score(
             product,
-            preferred_styles=preferred_styles,
+            intent=intent,
+            requested_product_types=(
+                requested_product_types
+            ),
         ),
         reverse=True,
     )
 
+
+# ---------------------------------------------------------------------------
+# Product conversion + explainability
+# ---------------------------------------------------------------------------
 
 def _planned_product_from_product(
     product,
@@ -199,116 +652,135 @@ def _planned_product_from_product(
     )
 
 
-def _format_inr(paise: int) -> str:
-    return f"₹{paise // 100:,}"
-
-
 def build_recommendation_reason(
     *,
     product,
     category: str,
     intent: ShoppingIntent,
     category_budget_paise: int,
-    alternative: bool = False,
-    selected_price_paise: int | None = None,
+    requested_product_types: list[str] | None = None,
 ) -> str:
-    normalized_category = category.lower()
+    normalized_category = (
+        category.lower()
+    )
+
+    requested_product_types = (
+        requested_product_types
+        or []
+    )
+
     priority_categories = {
-        str(item)
-        for item in intent.priority_categories
+        _category_value(item)
+        for item in (
+            intent.priority_categories
+        )
     }
-    low_priority_categories = {
-        str(item)
-        for item in intent.low_priority_categories
-    }
+
     product_styles = {
         str(style).strip().lower()
-        for style in (product.style_tags or [])
+        for style in (
+            product.style_tags
+            or []
+        )
     }
+
     product_occasions = {
         str(occasion).strip().lower()
-        for occasion in (product.occasion_tags or [])
+        for occasion in (
+            product.occasion_tags
+            or []
+        )
     }
+
     preferred_styles = {
         style.strip().lower()
-        for style in intent.style_preferences
+        for style in (
+            intent.style_preferences
+        )
         if style.strip()
     }
 
-    if alternative:
-        if (
-            selected_price_paise is not None
-            and product.price_paise < selected_price_paise
+    # 1. Explicit product type is the strongest shopper-facing reason.
+    for product_type in (
+        requested_product_types
+    ):
+        if _product_matches_type(
+            product,
+            product_type,
         ):
             return (
-                f"Lower-cost {normalized_category} alternative at "
-                f"{_format_inr(product.price_paise)}, within its "
-                f"{_format_inr(category_budget_paise)} allocation."
+                f"Matches your {product_type} request and stays "
+                f"within the {_format_inr(category_budget_paise)} "
+                f"{normalized_category} allocation."
             )
 
-        if category in priority_categories:
-            return (
-                f"Another {normalized_category} option within your "
-                f"priority allocation of {_format_inr(category_budget_paise)}."
-            )
-
-        if intent.occasion and intent.occasion.lower() in product_occasions:
-            return (
-                f"Alternative {normalized_category} option tagged for your "
-                f"{intent.occasion} occasion."
-            )
-
+    # 2. Priority category.
+    if category in priority_categories:
         return (
-            f"Alternative {normalized_category} option within its "
+            f"Fits your priority for {normalized_category} while "
+            f"staying within its "
             f"{_format_inr(category_budget_paise)} allocation."
         )
 
-    if category in priority_categories:
+    # 3. Style match.
+    matched_styles = (
+        preferred_styles
+        & product_styles
+    )
+
+    if matched_styles:
+        style = sorted(
+            matched_styles
+        )[0]
+
         return (
-            f"Prioritized {normalized_category} for your"
-            f" {intent.occasion or 'look'}; it stays within the"
-            f" {_format_inr(category_budget_paise)} allocation."
+            f"Matches your {style} style for the "
+            f"{intent.occasion or 'occasion'} look."
         )
 
-    if category in low_priority_categories:
+    # 4. Occasion match.
+    if (
+        intent.occasion
+        and intent.occasion.lower()
+        in product_occasions
+    ):
         return (
-            f"Keeps {normalized_category} economical at"
-            f" {_format_inr(product.price_paise)}, preserving budget"
-            f" within its {_format_inr(category_budget_paise)} allocation."
+            f"Tagged for your {intent.occasion} occasion and "
+            f"priced within the planned "
+            f"{_format_inr(category_budget_paise)} allocation."
         )
 
+    # 5. Existing outfit color.
     if (
         intent.existing_outfit_color
         and product.primary_color
-        and intent.existing_outfit_color.lower()
-        == product.primary_color.lower()
+        and (
+            intent.existing_outfit_color.lower()
+            == product.primary_color.lower()
+        )
     ):
-        outfit = intent.existing_outfit_type or "outfit"
-        return (
-            f"Matches your {intent.existing_outfit_color} {outfit}"
-            f" while staying within the planned allocation."
+        outfit = (
+            intent.existing_outfit_type
+            or "outfit"
         )
 
-    matched_styles = preferred_styles & product_styles
-
-    if matched_styles:
-        style = sorted(matched_styles)[0]
         return (
-            f"Matches your {style} preference for the"
-            f" {intent.occasion or 'occasion'} look."
+            f"Coordinates with your "
+            f"{intent.existing_outfit_color} {outfit} "
+            f"and fits the category budget."
         )
 
-    if intent.occasion and intent.occasion.lower() in product_occasions:
-        return (
-            f"Fits your {intent.occasion} brief at"
-            f" {_format_inr(product.price_paise)}."
-        )
-
+    # 6. Safe generic reason based on real budget/catalog facts.
     return (
-        f"Selected {normalized_category} from the active catalog within"
-        f" the planned {_format_inr(category_budget_paise)} allocation."
+        f"Available from the active catalog within the planned "
+        f"{_format_inr(category_budget_paise)} "
+        f"{normalized_category} allocation."
     )
 
+
+# ---------------------------------------------------------------------------
+# Existing bounded optional cross-sell support
+# ---------------------------------------------------------------------------
 
 def build_cross_sell_reason(
     *,
@@ -316,9 +788,9 @@ def build_cross_sell_reason(
     intent: ShoppingIntent,
     remaining_paise: int,
 ) -> str:
-    category = str(product.category)
-    if hasattr(product.category, "value"):
-        category = product.category.value
+    category = _category_value(
+        product.category
+    )
 
     return (
         f"Adds a {category.lower()} accent to your "
@@ -335,68 +807,115 @@ def build_cross_sell_suggestions(
     current_total_paise: int,
     limit: int = 3,
 ) -> list[PlannedProduct]:
+    """Preserve the existing explicit optional cross-sell helper.
+
+    This should be used only after products are actually selected. Initial
+    browse recommendations are not treated as accepted cross-sells.
+    """
+
     if intent.budget_paise is None:
         return []
 
-    remaining_paise = intent.budget_paise - current_total_paise
+    remaining_paise = (
+        intent.budget_paise
+        - current_total_paise
+    )
+
     if remaining_paise <= 0:
         return []
 
-    selected_ids = {product.id for product in selected_products}
-    selected_categories = {
-        product.category.value
-        if hasattr(product.category, "value")
-        else str(product.category)
+    selected_ids = {
+        product.id
         for product in selected_products
     }
-    suggestions: list[PlannedProduct] = []
-    offered_ids = set(selected_ids)
 
-    for category in CROSS_SELL_CATEGORIES:
+    selected_categories = {
+        _category_value(
+            product.category
+        )
+        for product in selected_products
+    }
+
+    suggestions: list[
+        PlannedProduct
+    ] = []
+
+    offered_ids = set(
+        selected_ids
+    )
+
+    for category in (
+        CROSS_SELL_CATEGORIES
+    ):
         if category in selected_categories:
             continue
 
-        candidates = search_catalog_products(
-            db,
-            category=category,
-            max_price_paise=remaining_paise,
-            occasion=intent.occasion,
-            styles=intent.style_preferences,
-            limit=5,
+        candidates = (
+            search_catalog_products(
+                db,
+                category=category,
+                max_price_paise=(
+                    remaining_paise
+                ),
+                occasion=intent.occasion,
+                styles=(
+                    intent.style_preferences
+                ),
+                limit=5,
+            )
         )
+
         candidate = next(
             (
                 product
                 for product in candidates
-                if product.id not in offered_ids
+                if product.id
+                not in offered_ids
             ),
             None,
         )
+
         if candidate is None:
             continue
 
         suggestions.append(
             _planned_product_from_product(
                 candidate,
-                reason=build_cross_sell_reason(
-                    product=candidate,
-                    intent=intent,
-                    remaining_paise=remaining_paise,
+                reason=(
+                    build_cross_sell_reason(
+                        product=candidate,
+                        intent=intent,
+                        remaining_paise=(
+                            remaining_paise
+                        ),
+                    )
                 ),
             )
         )
-        offered_ids.add(candidate.id)
 
-        if len(suggestions) >= limit:
+        offered_ids.add(
+            candidate.id
+        )
+
+        if (
+            len(suggestions)
+            >= limit
+        ):
             break
 
     return suggestions
 
 
+# ---------------------------------------------------------------------------
+# Main look planner
+# ---------------------------------------------------------------------------
+
 def build_complete_look(
     db: Session,
     intent: ShoppingIntent,
 ) -> CompleteLookPlan:
+    """Build recommendation choices without auto-selecting products."""
+
     if intent.budget_paise is None:
         raise ValueError(
             "Budget is required to build a complete look."
@@ -408,149 +927,165 @@ def build_complete_look(
         )
     )
 
-    selected_products: list[
+    product_types = (
+        _product_types_by_category(
+            intent
+        )
+    )
+
+    recommendations: list[
         PlannedProduct
     ] = []
 
-    alternative_products: list[
-        PlannedProduct
+    category_budgets: list[
+        CategoryBudget
     ] = []
-
-    selected_catalog_products = []
-
-    total_paise = 0
 
     for category, allocation in (
         allocations.items()
     ):
+        requested_types = (
+            product_types.get(
+                category,
+                [],
+            )
+        )
+
+        # For an explicit subtype such as saree or heels, pass it through
+        # to the smarter product search service.
+        search_query = None
+
+        if requested_types:
+            search_query = (
+                " ".join(
+                    requested_types
+                )
+            )
+
         candidates = (
             search_catalog_products(
                 db,
                 category=category,
-                max_price_paise=allocation,
-                occasion=intent.occasion,
+                max_price_paise=(
+                    allocation
+                ),
+                occasion=(
+                    intent.occasion
+                ),
                 styles=(
                     intent.style_preferences
                 ),
-                # More than we need because we will
-                # rank and split selected vs alternatives.
-                limit=12,
+                query=search_query,
+                limit=max(
+                    RECOMMENDATIONS_PER_CATEGORY
+                    * 2,
+                    16,
+                ),
             )
         )
 
-        if not candidates:
-            continue
+        # If a subtype was explicitly requested, never pad the shopper's
+        # options with unrelated product types.
+        if requested_types:
+            subtype_matches = [
+                product
+                for product in candidates
+                if any(
+                    _product_matches_type(
+                        product,
+                        product_type,
+                    )
+                    for product_type
+                    in requested_types
+                )
+            ]
+
+            if subtype_matches:
+                candidates = (
+                    subtype_matches
+                )
 
         ranked_candidates = (
             _rank_candidates(
                 candidates,
-                preferred_styles=(
-                    intent.style_preferences
+                intent=intent,
+                requested_product_types=(
+                    requested_types
                 ),
             )
         )
 
-        selected = (
-            ranked_candidates[0]
-        )
-
-        selected_reason = (
-            build_recommendation_reason(
-                product=selected,
-                category=category,
-                intent=intent,
-                category_budget_paise=allocation,
-            )
-        )
-
-        selected_products.append(
-            _planned_product_from_product(
-                selected,
-                reason=selected_reason,
-            )
-        )
-
-        selected_catalog_products.append(selected)
-
-        total_paise += (
-            selected.price_paise
-        )
-
-        alternatives_for_category = (
+        for product in (
             ranked_candidates[
-                1 : 1
-                + ALTERNATIVES_PER_CATEGORY
+                :RECOMMENDATIONS_PER_CATEGORY
             ]
-        )
-
-        for alternative in (
-            alternatives_for_category
         ):
-            alternative_products.append(
+            recommendations.append(
                 _planned_product_from_product(
-                    alternative,
-                    reason=build_recommendation_reason(
-                        product=alternative,
-                        category=category,
-                        intent=intent,
-                        category_budget_paise=allocation,
-                        alternative=True,
-                        selected_price_paise=selected.price_paise,
+                    product,
+                    reason=(
+                        build_recommendation_reason(
+                            product=product,
+                            category=category,
+                            intent=intent,
+                            category_budget_paise=(
+                                allocation
+                            ),
+                            requested_product_types=(
+                                requested_types
+                            ),
+                        )
                     ),
                 )
             )
 
-    remaining = (
-        intent.budget_paise
-        - total_paise
-    )
-
-    cross_sell_suggestions = build_cross_sell_suggestions(
-        db,
-        intent=intent,
-        selected_products=selected_catalog_products,
-        current_total_paise=total_paise,
-    )
-
-    category_budgets = [
-        CategoryBudget(
-            category=category,
-            allocated_budget_paise=amount,
+        category_budgets.append(
+            CategoryBudget(
+                category=category,
+                allocated_budget_paise=(
+                    allocation
+                ),
+            )
         )
-        for category, amount in (
-            allocations.items()
-        )
-    ]
+
+    # ------------------------------------------------------------------
+    # Critical consent boundary
+    # ------------------------------------------------------------------
+    #
+    # Nothing has been selected by the shopper yet.
+    #
+    # Therefore:
+    # - products = []
+    # - cart starts empty
+    # - total = 0
+    # - entire budget remains available
+    #
+    # Recommendation is not consent.
+    # ------------------------------------------------------------------
 
     return CompleteLookPlan(
-        products=selected_products,
-        alternatives=(
-            alternative_products
+        products=[],
+        recommendations=(
+            recommendations
         ),
-        cross_sell_suggestions=cross_sell_suggestions,
+        alternatives=[],
+        cross_sell_suggestions=[],
         category_budgets=(
             category_budgets
         ),
-        total_paise=total_paise,
+        total_paise=0,
         budget_paise=(
             intent.budget_paise
         ),
-        remaining_paise=remaining,
-        within_budget=(
-            total_paise
-            <= intent.budget_paise
+        remaining_paise=(
+            intent.budget_paise
         ),
+        within_budget=True,
         explanation=(
-            "We prioritized "
-            + (
-                ", ".join(
-                    category.lower()
-                    for category in intent.priority_categories
-                )
-                or "the requested categories"
-            )
-            + " and kept the full selection within your "
-            + _format_inr(intent.budget_paise)
-            + " budget."
+            "We curated real catalog options for your "
+            f"{intent.occasion or 'occasion'} within your "
+            f"{_format_inr(intent.budget_paise)} budget. "
+            "Nothing has been added automatically — choose the pieces "
+            "you want, then review and explicitly approve the final cart."
         ),
     )

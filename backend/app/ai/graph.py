@@ -88,10 +88,9 @@ def build_agent_graph(
             "cart": cart,
             "stage": "CART_READY",
             "response_message": (
-                "I built a complete look using only "
-                "active, in-stock catalog products. "
-                "The cart is still unapproved; you can "
-                "refine it before giving payment consent."
+                "I shortlisted real, active, in-stock catalog choices. "
+                "Your cart starts empty: select the pieces you want, then "
+                "review and explicitly approve the exact cart before payment."
             ),
         }
 
@@ -100,8 +99,9 @@ def build_agent_graph(
     ) -> ShoppingAgentState:
         return {
             "response_message": (
-                "I created a budget-aware look using "
-                "only real merchant catalog products."
+                "I created a budget-aware recommendation board using "
+                "only real merchant catalog products. Nothing is selected "
+                "until the shopper chooses it."
             ),
         }
 

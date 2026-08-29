@@ -29,14 +29,25 @@ Rules:
    cheaper options or is willing to compromise.
 6. Do not infer a budget if none was provided.
 7. Do not invent an outfit color or occasion.
-8. requested_categories should only contain categories meaningfully
-   requested or implied by the shopping task.
-9. needs_clarification should be true only when the request cannot be
-   safely acted on without one important missing detail.
-10. If clarification is required, ask only ONE concise question.
-11. If the user writes Hinglish or Hindi in Latin script, understand it
-   naturally and return normalized English structured values.
-12. Category values must use only:
+8. requested_categories should contain the top-level merchant categories
+   explicitly requested or clearly implied by the shopping task.
+9. requested_product_types should contain concrete product types the user
+   asks to browse, normalized to short lowercase terms. Examples:
+   saree, lehenga, gown, heels, sandals, earrings, necklace, lipstick.
+   Do NOT use requested_product_types for an outfit the user says they
+   already own.
+10. existing_outfit_type / existing_outfit_color are ONLY for items the user
+    explicitly says they already own or already have. Never put a product
+    they want to buy into existing_outfit_type.
+11. A number before a product type usually means how many choices the user
+    wants to SEE, not a cart quantity. Example: "show 8 sarees" means browse
+    choices; do not infer quantity 8 for checkout.
+12. needs_clarification should be true only when the request cannot be
+    safely acted on without one important missing detail.
+13. If clarification is required, ask only ONE concise question.
+14. If the user writes Hinglish or Hindi in Latin script, understand it
+    naturally and return normalized English structured values.
+15. Category values must use only:
    JEWELLERY, FOOTWEAR, CLUTCH, MAKEUP, ACCESSORY, OUTFIT.
 
 Examples:
@@ -52,9 +63,22 @@ Meaning:
 - existing outfit color = lavender
 - priority = JEWELLERY
 - low priority = FOOTWEAR
+- requested_product_types does NOT include lehenga because it is already owned
+
+User:
+"Farewell ke liye 8 black sarees dikhao, budget 10k, jewellery and heels bhi pair karna."
+
+Meaning:
+- occasion = farewell
+- budget_paise = 1000000
+- requested_categories includes OUTFIT, JEWELLERY, FOOTWEAR
+- requested_product_types includes saree, heels
+- existing_outfit_type = null
 
 Do not add details the user did not provide.
 """.strip()
+
+
 REFINEMENT_SYSTEM_PROMPT = """
 You interpret user requests that modify an existing OccasionCart shopping cart.
 

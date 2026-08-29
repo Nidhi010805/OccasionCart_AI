@@ -117,8 +117,9 @@ def recalculate_cart(
 
     if increment_version:
         cart.version += 1
-        # A new cart version is a materially different cart and needs fresh
-        # customer approval before it can proceed to checkout.
+
+        # A new cart version is a materially different transaction.
+        # Any previous approval must no longer authorize it.
         invalidate_active_approval(
             db,
             cart.id,
@@ -132,7 +133,10 @@ def recalculate_cart(
     else:
         db.flush()
 
-    return get_cart_by_id(db, cart.id)  # type: ignore[return-value]
+    return get_cart_by_id(
+        db,
+        cart.id,
+    )  # type: ignore[return-value]
 
 
 def create_cart(
@@ -192,12 +196,18 @@ def add_product(
     product_id: UUID,
     quantity: int,
 ) -> Cart:
-    cart = get_cart_by_id(db, cart_id)
+    cart = get_cart_by_id(
+        db,
+        cart_id,
+    )
 
     if cart is None:
         raise CartNotFoundError
 
-    product = get_product(db, product_id)
+    product = get_product(
+        db,
+        product_id,
+    )
 
     if product is None:
         raise ProductNotFoundError
@@ -216,7 +226,10 @@ def add_product(
 
     proposed_total = (
         cart.total_paise
-        + (product.price_paise * quantity)
+        + (
+            product.price_paise
+            * quantity
+        )
     )
 
     shopping_session = get_session(
@@ -250,13 +263,16 @@ def add_product(
                         "message": violation.message,
                         "details": violation.details,
                     }
-                    for violation in policy_result.violations
+                    for violation
+                    in policy_result.violations
                 ],
             },
             commit=True,
         )
 
-    enforce_policy(policy_result)
+    enforce_policy(
+        policy_result
+    )
 
     item = CartItem(
         cart_id=cart.id,
@@ -268,7 +284,9 @@ def add_product(
     db.add(item)
     db.flush()
 
-    cart.items.append(item)
+    cart.items.append(
+        item
+    )
 
     updated_cart = recalculate_cart(
         db=db,
@@ -283,13 +301,23 @@ def add_product(
         actor_type=AuditActorType.USER,
         message="Product added to cart.",
         metadata={
-            "cart_id": str(updated_cart.id),
-            "product_id": str(product.id),
+            "cart_id": str(
+                updated_cart.id
+            ),
+            "product_id": str(
+                product.id
+            ),
             "sku": product.sku,
             "quantity": quantity,
-            "unit_price_paise": product.price_paise,
-            "cart_total_paise": updated_cart.total_paise,
-            "cart_version": updated_cart.version,
+            "unit_price_paise": (
+                product.price_paise
+            ),
+            "cart_total_paise": (
+                updated_cart.total_paise
+            ),
+            "cart_version": (
+                updated_cart.version
+            ),
         },
         commit=True,
     )
@@ -298,6 +326,7 @@ def add_product(
         db,
         updated_cart.id,
     )
+
 
 def remove_product(
     db: Session,
@@ -316,7 +345,8 @@ def remove_product(
         (
             cart_item
             for cart_item in cart.items
-            if cart_item.product_id == product_id
+            if cart_item.product_id
+            == product_id
         ),
         None,
     )
@@ -325,9 +355,13 @@ def remove_product(
         raise CartItemNotFoundError
 
     removed_quantity = item.quantity
-    removed_price = item.unit_price_paise
+    removed_price = (
+        item.unit_price_paise
+    )
 
-    cart.items.remove(item)
+    cart.items.remove(
+        item
+    )
 
     updated_cart = recalculate_cart(
         db=db,
@@ -343,12 +377,22 @@ def remove_product(
         actor_type=AuditActorType.USER,
         message="Product removed from cart.",
         metadata={
-            "cart_id": str(updated_cart.id),
-            "product_id": str(product_id),
+            "cart_id": str(
+                updated_cart.id
+            ),
+            "product_id": str(
+                product_id
+            ),
             "quantity": removed_quantity,
-            "unit_price_paise": removed_price,
-            "cart_total_paise": updated_cart.total_paise,
-            "cart_version": updated_cart.version,
+            "unit_price_paise": (
+                removed_price
+            ),
+            "cart_total_paise": (
+                updated_cart.total_paise
+            ),
+            "cart_version": (
+                updated_cart.version
+            ),
         },
         commit=False,
     )
@@ -359,6 +403,8 @@ def remove_product(
         db,
         updated_cart.id,
     )
+
+
 def replace_product(
     db: Session,
     cart_id: UUID,
@@ -366,7 +412,10 @@ def replace_product(
     new_product_id: UUID,
     quantity: int,
 ) -> Cart:
-    cart = get_cart_by_id(db, cart_id)
+    cart = get_cart_by_id(
+        db,
+        cart_id,
+    )
 
     if cart is None:
         raise CartNotFoundError
@@ -375,7 +424,8 @@ def replace_product(
         (
             item
             for item in cart.items
-            if item.product_id == old_product_id
+            if item.product_id
+            == old_product_id
         ),
         None,
     )
@@ -395,8 +445,12 @@ def replace_product(
         (
             item
             for item in cart.items
-            if item.product_id == new_product_id
-            and item.id != old_item.id
+            if (
+                item.product_id
+                == new_product_id
+                and item.id
+                != old_item.id
+            )
         ),
         None,
     )
@@ -435,13 +489,51 @@ def replace_product(
         proposed_total_paise=proposed_total,
     )
 
-    enforce_policy(policy_result)
+    if not policy_result.valid:
+        log_event(
+            db,
+            session_id=cart.session_id,
+            event_type=AuditEventType.POLICY_VALIDATION_FAILED,
+            actor_type=AuditActorType.SYSTEM,
+            message="Product replacement blocked by commerce policy.",
+            metadata={
+                "cart_id": str(
+                    cart.id
+                ),
+                "old_product_id": str(
+                    old_product_id
+                ),
+                "new_product_id": str(
+                    new_product_id
+                ),
+                "violations": [
+                    {
+                        "code": violation.code.value,
+                        "message": violation.message,
+                        "details": violation.details,
+                    }
+                    for violation
+                    in policy_result.violations
+                ],
+            },
+            commit=True,
+        )
 
-    old_item.product_id = new_product.id
+    enforce_policy(
+        policy_result
+    )
+
+    old_item.product_id = (
+        new_product.id
+    )
     old_item.quantity = quantity
-    old_item.unit_price_paise = new_product.price_paise
+    old_item.unit_price_paise = (
+        new_product.price_paise
+    )
 
-    db.add(old_item)
+    db.add(
+        old_item
+    )
     db.flush()
 
     updated_cart = recalculate_cart(
@@ -457,13 +549,25 @@ def replace_product(
         actor_type=AuditActorType.USER,
         message="Cart product replaced.",
         metadata={
-            "cart_id": str(updated_cart.id),
-            "old_product_id": str(old_product_id),
-            "new_product_id": str(new_product_id),
+            "cart_id": str(
+                updated_cart.id
+            ),
+            "old_product_id": str(
+                old_product_id
+            ),
+            "new_product_id": str(
+                new_product_id
+            ),
             "quantity": quantity,
-            "new_unit_price_paise": new_product.price_paise,
-            "cart_total_paise": updated_cart.total_paise,
-            "cart_version": updated_cart.version,
+            "new_unit_price_paise": (
+                new_product.price_paise
+            ),
+            "cart_total_paise": (
+                updated_cart.total_paise
+            ),
+            "cart_version": (
+                updated_cart.version
+            ),
         },
         commit=True,
     )
@@ -472,6 +576,7 @@ def replace_product(
         db,
         updated_cart.id,
     )
+
 
 def build_cart_response(
     cart: Cart,
@@ -485,27 +590,67 @@ def build_cart_response(
         items.append(
             {
                 "id": item.id,
-                "product_id": item.product_id,
-                "quantity": item.quantity,
-                "unit_price_paise": item.unit_price_paise,
-                "line_total_paise": (
-                    item.unit_price_paise * item.quantity
+                "product_id": (
+                    item.product_id
                 ),
-                "product_name": getattr(product, "name", None),
-                "product_sku": getattr(product, "sku", None),
+                "quantity": (
+                    item.quantity
+                ),
+                "unit_price_paise": (
+                    item.unit_price_paise
+                ),
+                "line_total_paise": (
+                    item.unit_price_paise
+                    * item.quantity
+                ),
+                "product_name": getattr(
+                    product,
+                    "name",
+                    None,
+                ),
+                "product_sku": getattr(
+                    product,
+                    "sku",
+                    None,
+                ),
                 "product_category": (
-                    str(product.category.value)
-                    if product is not None
-                    and hasattr(product.category, "value")
+                    str(
+                        product.category.value
+                    )
+                    if (
+                        product is not None
+                        and hasattr(
+                            product.category,
+                            "value",
+                        )
+                    )
                     else (
-                        str(product.category)
-                        if product is not None
+                        str(
+                            product.category
+                        )
+                        if product
+                        is not None
                         else None
                     )
                 ),
+                "primary_color": (
+                    getattr(
+                        product,
+                        "primary_color",
+                        None,
+                    )
+                    if product
+                    is not None
+                    else None
+                ),
                 "image_url": (
-                    getattr(product, "image_url", None)
-                    if product is not None
+                    getattr(
+                        product,
+                        "image_url",
+                        None,
+                    )
+                    if product
+                    is not None
                     else None
                 ),
             }
@@ -518,14 +663,26 @@ def build_cart_response(
 
     return {
         "id": cart.id,
-        "session_id": cart.session_id,
+        "session_id": (
+            cart.session_id
+        ),
         "version": cart.version,
         "status": cart.status,
-        "total_paise": cart.total_paise,
-        "budget_paise": shopping_session.budget_paise,
+        "total_paise": (
+            cart.total_paise
+        ),
+        "budget_paise": (
+            shopping_session.budget_paise
+        ),
         "remaining_paise": remaining,
-        "within_budget": remaining >= 0,
+        "within_budget": (
+            remaining >= 0
+        ),
         "items": items,
-        "created_at": cart.created_at,
-        "updated_at": cart.updated_at,
+        "created_at": (
+            cart.created_at
+        ),
+        "updated_at": (
+            cart.updated_at
+        ),
     }

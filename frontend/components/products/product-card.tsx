@@ -1,154 +1,216 @@
+"use client";
+
+import Image from "next/image";
 import {
-  CheckCircle2,
+  Check,
+  Loader2,
+  Plus,
   Sparkles,
 } from "lucide-react";
 
-import {
-  ProductImage,
-} from "@/components/products/product-image";
+import type { PlannedProduct } from "@/lib/types/agent";
 
-import {
-  formatINR,
-} from "@/lib/utils/currency";
+interface ProductCardProps {
+  product: PlannedProduct;
 
-import type {
-  Product,
-} from "@/lib/types/product";
+  selected?: boolean;
+  busy?: boolean;
 
+  actionLabel?: string;
+  pairingNote?: string | null;
 
-export function ProductCard({
+  onSelect?: (
+    product: PlannedProduct,
+  ) => void | Promise<void>;
+}
+
+function formatMoney(
+  paise: number,
+) {
+  return new Intl.NumberFormat(
+    "en-IN",
+    {
+      style: "currency",
+      currency: "INR",
+      maximumFractionDigits: 0,
+    },
+  ).format(paise / 100);
+}
+
+function formatCategory(
+  value: string,
+) {
+  return value
+    .replaceAll("_", " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (letter) =>
+      letter.toUpperCase(),
+    );
+}
+
+export default function ProductCard({
   product,
   selected = false,
-}: {
-  product: Product;
-  selected?: boolean;
-}) {
+  busy = false,
+  actionLabel = "Add to Look",
+  pairingNote,
+  onSelect,
+}: ProductCardProps) {
+  const handleSelect = async () => {
+    if (
+      busy ||
+      selected ||
+      !onSelect
+    ) {
+      return;
+    }
+
+    await onSelect(product);
+  };
+
   return (
     <article
       className={`product-card ${
-        selected
-          ? "product-card-selected"
-          : ""
+        selected ? "selected" : ""
       }`}
     >
-      <div className="product-card-image-wrap">
-        <ProductImage
-          imageUrl={
-            product.image_url
-          }
-          name={
-            product.name
-          }
-          category={
-            product.category
-          }
-          size="lg"
-        />
+      <div className="image-wrap">
+        {product.image_url ? (
+          <Image
+            src={product.image_url}
+            alt={product.name}
+            fill
+            sizes="(max-width: 700px) 80vw, (max-width: 1200px) 36vw, 260px"
+            className="product-image"
+          />
+        ) : (
+          <div className="image-placeholder">
+            <Sparkles size={25} />
+            <span>
+              OccasionCart
+            </span>
+          </div>
+        )}
+
+        <div className="category-pill">
+          {formatCategory(
+            String(product.category),
+          )}
+        </div>
 
         {selected && (
-          <div className="product-selected-badge">
-            <CheckCircle2
-              size={12}
-            />
+          <div className="selected-pill">
+            <Check size={13} />
             Selected
           </div>
         )}
       </div>
 
-      <div className="product-card-body">
-        <div className="product-card-top">
-          <span className="product-card-category">
-            {product.category}
-          </span>
-
-          <small>
-            {product.sku}
-          </small>
-        </div>
-
-        <h3>
-          {product.name}
-        </h3>
-
-        <div className="product-card-meta">
-          {product.primary_color && (
-            <span>
-              {
-                product.primary_color
-              }
-            </span>
-          )}
-
-          {product.quantity >
-            1 && (
-            <span>
-              Qty{" "}
-              {
-                product.quantity
-              }
-            </span>
-          )}
-        </div>
-
-        {product.reason && (
-          <div className="product-card-reason">
-            <div className="product-card-reason-label">
-              <Sparkles size={11} />
-              {selected
-                ? "Why this works"
-                : "Why consider this"}
-            </div>
-
-            <p>
-              {product.reason}
+      <div className="content">
+        <div className="top-row">
+          <div>
+            <p className="sku">
+              {product.sku}
             </p>
+
+            <h3>
+              {product.name}
+            </h3>
+          </div>
+
+          <strong className="price">
+            {formatMoney(
+              product.price_paise,
+            )}
+          </strong>
+        </div>
+
+        {product.primary_color && (
+          <div className="color-row">
+            <span
+              className="color-dot"
+              aria-hidden="true"
+            />
+
+            <span>
+              {product.primary_color}
+            </span>
           </div>
         )}
 
-        <div className="product-card-bottom">
-          <strong>
-            {formatINR(
-              product.price_paise *
-                product.quantity
-            )}
-          </strong>
+        {pairingNote && (
+          <div className="pairing-note">
+            <Sparkles size={14} />
 
-          <span>
-            {selected
-              ? "In your look"
-              : "Alternative"}
+            <span>
+              {pairingNote}
+            </span>
+          </div>
+        )}
+
+        <div className="reason">
+          <span className="reason-label">
+            Why this works
           </span>
+
+          <p>
+            {product.reason ||
+              "Fits the requested look and available budget using a real catalog product."}
+          </p>
         </div>
+
+        <button
+          type="button"
+          className="select-button"
+          disabled={
+            busy ||
+            selected ||
+            !onSelect
+          }
+          onClick={handleSelect}
+        >
+          {busy ? (
+            <>
+              <Loader2
+                size={16}
+                className="spinner"
+              />
+              Updating...
+            </>
+          ) : selected ? (
+            <>
+              <Check size={16} />
+              Selected
+            </>
+          ) : (
+            <>
+              <Plus size={16} />
+              {actionLabel}
+            </>
+          )}
+        </button>
       </div>
 
       <style jsx>{`
         .product-card {
-          position: relative;
-
           min-width: 0;
+          overflow: hidden;
 
-          display: grid;
-
-          grid-template-columns:
-            110px
-            minmax(0, 1fr);
-
-          gap: 17px;
-
-          padding: 16px;
-
-          border:
-            1px solid
+          border: 1px solid
             var(--border);
+          border-radius: 18px;
 
-          border-radius: 17px;
+          background:
+            var(--surface-strong);
 
-          background: #fffdfb;
+          box-shadow:
+            0 8px 26px
+            rgba(77, 35, 44, 0.05);
 
           transition:
-            transform 160ms ease,
-            box-shadow 160ms ease,
-            border-color 160ms ease;
+            transform 180ms ease,
+            box-shadow 180ms ease,
+            border-color 180ms ease;
         }
 
         .product-card:hover {
@@ -156,235 +218,392 @@ export function ProductCard({
             translateY(-2px);
 
           border-color:
-            #d9c5c1;
+            rgba(
+              91,
+              15,
+              34,
+              0.22
+            );
 
           box-shadow:
-            var(--shadow-soft);
+            0 14px 34px
+            rgba(77, 35, 44, 0.09);
         }
 
-        .product-card-selected {
+        .product-card.selected {
           border-color:
-            #d4b9c1;
+            rgba(
+              91,
+              15,
+              34,
+              0.5
+            );
+
+          box-shadow:
+            0 0 0 2px
+              rgba(
+                91,
+                15,
+                34,
+                0.07
+              ),
+            0 14px 34px
+              rgba(
+                77,
+                35,
+                44,
+                0.09
+              );
+        }
+
+        .image-wrap {
+          position: relative;
+
+          width: 100%;
+          aspect-ratio: 4 / 5;
+
+          overflow: hidden;
+
+          background:
+            #f1e8e4;
+        }
+
+        .image-wrap :global(
+            .product-image
+          ) {
+          object-fit: cover;
+
+          transition:
+            transform 300ms ease;
+        }
+
+        .product-card:hover
+          .image-wrap
+          :global(
+            .product-image
+          ) {
+          transform: scale(1.025);
+        }
+
+        .image-placeholder {
+          position: absolute;
+          inset: 0;
+
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+
+          gap: 8px;
+
+          color: var(--muted);
 
           background:
             linear-gradient(
-              135deg,
-              #fffdfb,
-              #fff9fa
+              145deg,
+              #f7eeea,
+              #efe1dd
             );
         }
 
-        .product-card-image-wrap {
-          position: relative;
+        .image-placeholder span {
+          font-size: 12px;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
         }
 
-        .product-selected-badge {
+        .category-pill,
+        .selected-pill {
           position: absolute;
-
-          left: 7px;
-          bottom: 7px;
+          top: 12px;
 
           display: inline-flex;
           align-items: center;
-          gap: 4px;
+          gap: 5px;
 
-          padding:
-            4px 7px;
+          padding: 7px 10px;
 
-          border-radius:
-            999px;
+          border-radius: 999px;
+
+          font-size: 10px;
+          font-weight: 700;
+          letter-spacing: 0.07em;
+          text-transform: uppercase;
+
+          backdrop-filter:
+            blur(8px);
+        }
+
+        .category-pill {
+          left: 12px;
+
+          color:
+            var(--brand);
 
           background:
             rgba(
               255,
-              255,
-              255,
-              0.94
+              250,
+              247,
+              0.92
             );
-
-          color:
-            var(--success);
-
-          font-size: 9px;
-          font-weight: 800;
-        }
-
-        .product-card-body {
-          min-width: 0;
-        }
-
-        .product-card-top {
-          display: flex;
-
-          justify-content:
-            space-between;
-
-          gap: 10px;
-
-          align-items: center;
-        }
-
-        .product-card-category {
-          color:
-            var(--brand);
-
-          font-size: 9px;
-          font-weight: 800;
-
-          letter-spacing:
-            0.1em;
-        }
-
-        .product-card-top small {
-          color:
-            var(--muted);
-
-          font-size: 9px;
-        }
-
-        .product-card h3 {
-          margin:
-            5px 0 6px;
-
-          font-size: 19px;
-          line-height: 1.3;
-        }
-
-        .product-card-meta {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 6px;
-        }
-
-        .product-card-meta span {
-          padding:
-            4px 7px;
 
           border:
             1px solid
-            var(--border);
+            rgba(
+              91,
+              15,
+              34,
+              0.12
+            );
+        }
 
-          border-radius:
-            999px;
+        .selected-pill {
+          right: 12px;
+
+          color: white;
+
+          background:
+            rgba(
+              91,
+              15,
+              34,
+              0.94
+            );
+        }
+
+        .content {
+          padding: 16px;
+        }
+
+        .top-row {
+          display: flex;
+          justify-content:
+            space-between;
+          align-items:
+            flex-start;
+
+          gap: 12px;
+        }
+
+        .sku {
+          margin: 0 0 5px;
+
+          color: var(--muted);
+
+          font-size: 10px;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+        }
+
+        h3 {
+          margin: 0;
 
           color:
-            var(--muted);
+            var(--foreground);
 
-          font-size: 9px;
+          font-family:
+            Georgia,
+            "Times New Roman",
+            serif;
 
+          font-size: 18px;
+          line-height: 1.18;
+          font-weight: 600;
+        }
+
+        .price {
+          flex-shrink: 0;
+
+          color: var(--brand);
+
+          font-size: 15px;
+          line-height: 1.2;
+        }
+
+        .color-row {
+          display: flex;
+          align-items: center;
+
+          gap: 7px;
+
+          margin-top: 11px;
+
+          color: var(--muted);
+
+          font-size: 12px;
           text-transform:
             capitalize;
         }
 
-        .product-card-reason {
-          margin:
-            10px 0 0;
+        .color-dot {
+          width: 8px;
+          height: 8px;
 
-          padding-top: 9px;
+          border-radius: 50%;
+
+          background:
+            var(--brand-soft);
+
+          border:
+            1px solid
+            rgba(
+              91,
+              15,
+              34,
+              0.24
+            );
+        }
+
+        .pairing-note {
+          display: flex;
+          align-items: center;
+
+          gap: 7px;
+
+          margin-top: 12px;
+          padding: 9px 10px;
+
+          border:
+            1px solid
+            #eadbd0;
+
+          border-radius: 10px;
+
+          color:
+            #74552c;
+
+          background:
+            #fbf5eb;
+
+          font-size: 11px;
+          font-weight: 650;
+        }
+
+        .reason {
+          margin-top: 14px;
+          padding-top: 13px;
 
           border-top:
             1px solid
             var(--border);
         }
 
-        .product-card-reason-label {
-          display: flex;
+        .reason-label {
+          display: block;
 
-          align-items: center;
-
-          gap: 5px;
+          margin-bottom: 6px;
 
           color:
             var(--brand);
 
           font-size: 9px;
-
           font-weight: 800;
-
-          letter-spacing:
-            0.1em;
-
-          text-transform:
-            uppercase;
+          letter-spacing: 0.11em;
+          text-transform: uppercase;
         }
 
-        .product-card-reason p {
-          margin:
-            4px 0 0;
+        .reason p {
+          margin: 0;
 
-          color:
-            var(--muted);
+          color: var(--muted);
 
-          font-size: 11px;
-
+          font-size: 12px;
           line-height: 1.55;
         }
 
-        .product-card-bottom {
+        .select-button {
+          width: 100%;
+
           display: flex;
-
-          justify-content:
-            space-between;
-
           align-items: center;
+          justify-content: center;
 
-          gap: 12px;
+          gap: 7px;
 
           margin-top: 15px;
+          padding: 11px 14px;
+
+          border: 1px solid
+            var(--brand);
+          border-radius: 11px;
+
+          color: white;
+          background:
+            var(--brand);
+
+          font-size: 12px;
+          font-weight: 750;
+
+          cursor: pointer;
+
+          transition:
+            background 150ms ease,
+            transform 150ms ease,
+            opacity 150ms ease;
         }
 
-        .product-card-bottom
-          strong {
-          color:
-            var(--foreground);
+        .select-button:hover:not(
+            :disabled
+          ) {
+          background:
+            var(--brand-hover);
 
-          font-size: 15px;
+          transform:
+            translateY(-1px);
         }
 
-        .product-card-bottom
-          > span {
-          color:
-            var(--muted);
-
-          font-size: 9px;
+        .select-button:disabled {
+          cursor: default;
         }
 
-        .product-card-selected
-          .product-card-bottom
-          > span {
+        .product-card.selected
+          .select-button {
           color:
-            var(--success);
+            var(--brand);
 
-          font-weight: 700;
+          background:
+            var(--brand-soft);
+
+          border-color:
+            rgba(
+              91,
+              15,
+              34,
+              0.18
+            );
+        }
+
+        .select-button:disabled:not(
+            .product-card.selected
+              .select-button
+          ) {
+          opacity: 0.7;
+        }
+
+        .spinner {
+          animation:
+            spin 0.8s linear
+            infinite;
+        }
+
+        @keyframes spin {
+          to {
+            transform:
+              rotate(360deg);
+          }
         }
 
         @media (
-          max-width: 520px
+          max-width: 640px
         ) {
-          .product-card {
-            grid-template-columns:
-              84px
-              minmax(0, 1fr);
+          .content {
+            padding: 14px;
           }
 
-          .product-card-image-wrap
-            :global(
-              .product-image
-            ) {
-            width:
-              84px !important;
-
-            height:
-              84px !important;
-          }
-
-          .product-card h3 {
+          h3 {
             font-size: 17px;
-          }
-
-          .product-card-reason {
-            grid-column:
-              1 / -1;
           }
         }
       `}</style>
