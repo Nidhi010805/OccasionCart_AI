@@ -14,6 +14,22 @@ export interface AnalyticsOverview {
   payment_failed_count: number;
 }
 
+export interface BusinessImpact {
+  approved_cart_value_paise: number;
+  average_approved_cart_value_paise: number;
+  approved_cart_count: number;
+
+  cross_sell_offered_count: number;
+  cross_sell_accepted_count: number;
+  cross_sell_added_value_paise: number;
+  cross_sell_acceptance_rate: number;
+
+  successful_recoveries: number;
+  recovered_cart_value_paise: number;
+
+  approval_invalidated_count: number;
+}
+
 export interface RecentOrder {
   order_id: string;
   session_id: string;
@@ -32,8 +48,10 @@ export interface RecentOrder {
 
 export interface RecentSession {
   session_id: string;
+
   occasion?: string | null;
   budget_paise: number;
+
   status: string;
   created_at: string;
 }
@@ -44,9 +62,19 @@ export interface CategoryPerformance {
   revenue_paise: number;
 }
 
+export interface TopOccasion {
+  occasion: string;
+  sessions: number;
+}
+
 export interface MerchantAnalytics {
   overview: AnalyticsOverview;
+
+  business_impact: BusinessImpact;
+
   recent_orders: RecentOrder[];
   recent_sessions: RecentSession[];
+
   category_performance: CategoryPerformance[];
+  top_occasions: TopOccasion[];
 }

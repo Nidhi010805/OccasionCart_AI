@@ -1,10 +1,12 @@
 "use client";
+
 import {
   useParams,
   useRouter,
 } from "next/navigation";
 
 import {
+  useCallback,
   useEffect,
   useState,
 } from "react";
@@ -27,8 +29,14 @@ import {
   AuditTimelinePremium,
 } from "@/components/merchant/audit-timeline-premium";
 
+import {
+  DemoCommerceControls,
+} from "@/components/merchant/demo-commerce-controls";
+
+
 export default function SessionAuditPage() {
-  const router = useRouter();
+  const router =
+    useRouter();
 
   const params =
     useParams<{
@@ -37,6 +45,7 @@ export default function SessionAuditPage() {
 
   const sessionId =
     params.sessionId;
+
 
   const [
     data,
@@ -49,7 +58,8 @@ export default function SessionAuditPage() {
   const [
     loading,
     setLoading,
-  ] = useState(true);
+  ] =
+    useState(true);
 
   const [
     error,
@@ -59,36 +69,47 @@ export default function SessionAuditPage() {
       null
     );
 
-  useEffect(() => {
-    async function load() {
-      setLoading(true);
 
-      try {
-        const result =
-          await getSessionAudit(
-            sessionId
+  const loadAudit =
+    useCallback(
+      async () => {
+        setLoading(true);
+
+        try {
+          const result =
+            await getSessionAudit(
+              sessionId
+            );
+
+          setData(result);
+          setError(null);
+        } catch (
+          requestError
+        ) {
+          setError(
+            requestError instanceof
+              Error
+              ? requestError.message
+              : "Unable to load audit trail."
           );
+        } finally {
+          setLoading(false);
+        }
+      },
+      [sessionId]
+    );
 
-        setData(result);
-      } catch (
-        requestError
-      ) {
-        setError(
-          requestError instanceof Error
-            ? requestError.message
-            : "Unable to load audit trail."
-        );
-      } finally {
-        setLoading(false);
-      }
-    }
 
-    void load();
-  }, [sessionId]);
+  useEffect(() => {
+    void loadAudit();
+  }, [loadAudit]);
+
 
   return (
     <main className="audit-page">
+
       <div className="oc-container audit-container">
+
         <button
           className="audit-back"
           onClick={() =>
@@ -100,29 +121,42 @@ export default function SessionAuditPage() {
           <ArrowLeft
             size={16}
           />
+
           Back to dashboard
         </button>
 
+
         <div className="audit-heading">
+
           <div className="oc-chip">
             <Sparkles
               size={14}
               color="var(--brand)"
             />
+
             Explainable commerce
           </div>
 
+
           <h1>
-            Agent Commerce Audit Trail
+            Agent Commerce
+            Audit Trail
           </h1>
 
+
           <p>
-            Every meaningful agent action, cart mutation, approval and payment
-            event for this shopping session, in chronological order.
+            Every meaningful agent
+            action, cart mutation,
+            approval and payment event
+            for this shopping session,
+            in chronological order.
           </p>
+
         </div>
 
+
         <div className="oc-card audit-session-id">
+
           <span>
             SESSION ID
           </span>
@@ -130,10 +164,25 @@ export default function SessionAuditPage() {
           <code>
             {sessionId}
           </code>
+
         </div>
+
+
+        {/* STEP 6 DEMO CONTROLS */}
+
+        <DemoCommerceControls
+          sessionId={
+            sessionId
+          }
+          onChanged={
+            loadAudit
+          }
+        />
+
 
         {loading && (
           <div className="audit-loading">
+
             <LoaderCircle
               className="audit-spin"
               size={24}
@@ -142,48 +191,62 @@ export default function SessionAuditPage() {
             <p>
               Loading audit trail...
             </p>
+
           </div>
         )}
 
+
         {error && (
           <div className="audit-error">
+
             <p>
               {error}
             </p>
+
           </div>
         )}
+
 
         {data &&
           !loading && (
             <>
               <div className="audit-count">
-                {data.total} recorded
-                event
+                {data.total}{" "}
+                recorded event
                 {data.total !== 1
                   ? "s"
                   : ""}
               </div>
 
+
               <div className="audit-timeline-wrapper">
+
                 <AuditTimelinePremium
-                  events={data.events}
+                  events={
+                    data.events
+                  }
                 />
+
               </div>
             </>
           )}
+
       </div>
+
 
       <AuditStyles />
     </main>
   );
 }
 
+
 function AuditStyles() {
   return (
     <style jsx global>{`
       .audit-page {
         min-height: 760px;
-        padding: 38px 0 100px;
+        padding:
+          38px 0 100px;
       }
 
       .audit-container {
@@ -192,20 +255,26 @@ function AuditStyles() {
 
       .audit-back {
         border: 0;
-        background: transparent;
+        background:
+          transparent;
         padding: 0;
-        color: var(--muted);
+        color:
+          var(--muted);
         cursor: pointer;
-        display: inline-flex;
+        display:
+          inline-flex;
         gap: 7px;
-        align-items: center;
+        align-items:
+          center;
         font-size: 14px;
         font-weight: 500;
-        transition: color 0.2s;
+        transition:
+          color 0.2s;
       }
 
       .audit-back:hover {
-        color: var(--foreground);
+        color:
+          var(--foreground);
       }
 
       .audit-heading {
@@ -214,19 +283,23 @@ function AuditStyles() {
       }
 
       .audit-heading h1 {
-        font-size: clamp(
-          36px,
-          5vw,
-          52px
-        );
-        letter-spacing: -0.035em;
-        margin: 14px 0 10px;
+        font-size:
+          clamp(
+            36px,
+            5vw,
+            52px
+          );
+        letter-spacing:
+          -0.035em;
+        margin:
+          14px 0 10px;
         font-weight: 400;
         line-height: 1.1;
       }
 
       .audit-heading p {
-        color: var(--muted);
+        color:
+          var(--muted);
         line-height: 1.7;
         font-size: 14px;
         max-width: 600px;
@@ -234,31 +307,40 @@ function AuditStyles() {
 
       .audit-session-id {
         margin-top: 25px;
-        padding: 16px 20px;
+        padding:
+          16px 20px;
         display: flex;
-        justify-content: space-between;
+        justify-content:
+          space-between;
         gap: 18px;
-        align-items: center;
+        align-items:
+          center;
       }
 
       .audit-session-id span {
-        color: var(--muted);
+        color:
+          var(--muted);
         font-size: 10px;
         font-weight: 800;
-        letter-spacing: 0.1em;
+        letter-spacing:
+          0.1em;
       }
 
       .audit-session-id code {
         overflow: hidden;
-        text-overflow: ellipsis;
+        text-overflow:
+          ellipsis;
         font-size: 12px;
-        font-family: "Courier New",
+        font-family:
+          "Courier New",
           monospace;
       }
 
       .audit-count {
-        margin: 28px 0 24px;
-        color: var(--muted);
+        margin:
+          28px 0 24px;
+        color:
+          var(--muted);
         font-size: 13px;
         font-weight: 500;
       }
@@ -270,27 +352,43 @@ function AuditStyles() {
 
       .audit-loading,
       .audit-error {
-        padding: 40px 20px;
+        padding:
+          40px 20px;
         margin-top: 25px;
         text-align: center;
       }
 
       .audit-loading {
         display: flex;
-        flex-direction: column;
-        align-items: center;
+        flex-direction:
+          column;
+        align-items:
+          center;
         gap: 16px;
-
-        color: var(--muted);
+        color:
+          var(--muted);
       }
 
       .audit-error {
-        background: rgba(154, 38, 60, 0.05);
-        border: 1px solid
-          rgba(154, 38, 60, 0.15);
-        border-radius: var(--radius-md);
-
-        color: var(--danger);
+        background:
+          rgba(
+            154,
+            38,
+            60,
+            0.05
+          );
+        border:
+          1px solid
+          rgba(
+            154,
+            38,
+            60,
+            0.15
+          );
+        border-radius:
+          var(--radius-md);
+        color:
+          var(--danger);
       }
 
       .audit-error p {
@@ -298,24 +396,31 @@ function AuditStyles() {
       }
 
       .audit-spin {
-        animation: audit-spin 0.9s
-          linear infinite;
+        animation:
+          audit-spin
+          0.9s linear
+          infinite;
       }
 
       @keyframes audit-spin {
         to {
-          transform: rotate(360deg);
+          transform:
+            rotate(360deg);
         }
       }
 
-      @media (max-width: 600px) {
+      @media (
+        max-width: 600px
+      ) {
         .audit-heading h1 {
           font-size: 32px;
         }
 
         .audit-session-id {
-          align-items: flex-start;
-          flex-direction: column;
+          align-items:
+            flex-start;
+          flex-direction:
+            column;
         }
 
         .audit-count {
