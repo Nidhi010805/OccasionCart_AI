@@ -226,8 +226,8 @@ export default function AnalyticsPage() {
             </h1>
 
             <p>
-              Real merchant revenue,
-              agent-assisted cart growth,
+              Verified merchant revenue,
+              AI-assisted cart growth,
               recovery and checkout
               performance from authoritative
               commerce events.
@@ -253,18 +253,18 @@ export default function AnalyticsPage() {
           <div className="impact-heading">
             <div>
               <span>
-                AI GROWTH
+                AI GROWTH & REVENUE
               </span>
 
               <h2>
-                Merchant Business Impact
+                AI Growth Impact
               </h2>
 
               <p>
-                Measured from real customer
-                approvals, optional cross-sell
-                actions and successful recovery
-                events. No estimated revenue
+                Measured revenue impact from
+                customer-approved AI cross-sells,
+                cart approvals and successful
+                recovery events — no estimated
                 uplift.
               </p>
             </div>
@@ -314,13 +314,13 @@ export default function AnalyticsPage() {
 
 
             <ImpactCard
-              label="Cross-Sell Added Value"
+              label="AI-Driven Revenue Added"
               value={formatINR(
                 business_impact
                   .cross_sell_added_value_paise
               )}
               helper={
-                `${business_impact.cross_sell_accepted_count} customer-accepted additions`
+                `${business_impact.cross_sell_accepted_count} customer-approved AI cross-sells`
               }
               icon={
                 <Sparkles
