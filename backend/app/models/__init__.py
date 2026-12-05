@@ -14,3 +14,15 @@ from app.models.audit_event import (
     AuditEventType,
 )
 from app.models.order import Order, OrderStatus
+from app.models.growth import (  # noqa: F401
+    AbandonedCart,
+    AbandonedCartItem,
+    Customer,
+    CustomerMemory,
+    CustomerOrder,
+    FollowUpHistory,
+    OutboundMessage,
+    WorkerEvent,
+    WorkerRun,
+    WorkerTask,
+)

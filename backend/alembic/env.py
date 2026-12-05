@@ -18,6 +18,7 @@ from app.models.cart import Cart, CartItem  # noqa: E402, F401
 from app.models.approval import Approval  # noqa: E402, F401
 from app.models.audit_event import AuditEvent  # noqa: E402, F401
 from app.models.order import Order  # noqa: E402, F401
+import app.models.growth  # noqa: E402, F401
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

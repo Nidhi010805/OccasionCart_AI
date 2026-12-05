@@ -10,3 +10,6 @@ python-multipart
 httpx
 razorpay
 email-validator
+langgraph
+langchain
+langchain-google-genai

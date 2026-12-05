@@ -27,6 +27,21 @@ class Settings(BaseSettings):
 
     razorpay_key_id: str | None = None
     razorpay_key_secret: str | None = None
+        # --- AI Growth Worker -------------------------------------------------
+    # Shared secret for /growth/* routes (header: X-Merchant-Key). If unset,
+    # access is allowed ONLY when app_env == "development".
+    growth_api_key: str | None = None
+    # Deterministic eligibility thresholds.
+    growth_abandoned_min_hours: int = 24
+    growth_inactive_days: int = 60
+    growth_followup_cooldown_days: int = 7
+    growth_max_attempts: int = 3
+    # Probability (0..1) that the SIMULATED messaging tool fails a send.
+    growth_sim_failure_rate: float = 0.0
+    # LLM models (init_chat_model format, e.g. "google_genai:<model>").
+    # Empty = labelled FALLBACK_TEMPLATE mode.
+    growth_llm_primary: str | None = None
+    growth_llm_secondary: str | None = None
 
     model_config = SettingsConfigDict(
         env_file=".env",
